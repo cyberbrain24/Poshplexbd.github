@@ -728,7 +728,14 @@ export default function CheckoutPage() {
         const txId =
           orderData?.order_number ||
           (orderData?.id ? String(orderData.id) : `ORD-${Date.now()}`);
-        const purchaseValue = Math.max(0, cartTotal + shippingCost - discountAmount);
+        const computedTotal = Math.max(
+          0,
+          (Number(cartTotal) || 0) + (Number(shippingCost) || 0) - (Number(discountAmount) || 0)
+        );
+        const backendTotal = Number(orderData?.total_amount);
+        const purchaseValue = Number.isFinite(backendTotal) && backendTotal > 0
+          ? Number(backendTotal.toFixed(2))
+          : Number(computedTotal.toFixed(2));
 
         setSuccess(true);
 
@@ -757,7 +764,7 @@ export default function CheckoutPage() {
         fpixel.trackEvent("Purchase", {
           transaction_id: txId,
           value: purchaseValue,
-          shipping: shippingCost,
+          shipping: Number(shippingCost) || 0,
           tax: 0,
           coupon: appliedPromo || undefined,
           currency: "BDT",
@@ -768,8 +775,8 @@ export default function CheckoutPage() {
             id: item.product_sku || item.sku,
             name: item.name || item.product_name || "",
             variant: item.variant || [item.color, item.size].filter(Boolean).join(" / ") || undefined,
-            quantity: item.quantity,
-            item_price: item.price
+            quantity: Number(item.quantity) || 1,
+            item_price: Number(item.price) || 0
           }))
         }, {
           em: formData.email,

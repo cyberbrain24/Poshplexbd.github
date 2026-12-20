@@ -545,6 +545,67 @@ export const getEnrichedUserData = (explicitUserData: FBUserData = {}): FBUserDa
   return result;
 };
 
+const COMMERCE_EVENTS_REQUIRING_VALUE = new Set([
+  "Purchase",
+  "InitiateCheckout",
+  "AddToCart",
+  "ViewContent",
+]);
+
+const sanitizeCommerceEventData = (
+  eventName: string,
+  eventData: Record<string, any> = {}
+): Record<string, any> | null => {
+  const cleaned: Record<string, any> = { ...eventData };
+
+  // Remove undefined/null fields so JSON payloads remain clean
+  Object.keys(cleaned).forEach((key) => {
+    if (cleaned[key] === undefined || cleaned[key] === null) {
+      delete cleaned[key];
+    }
+  });
+
+  if (!COMMERCE_EVENTS_REQUIRING_VALUE.has(eventName)) {
+    return cleaned;
+  }
+
+  // Enforce 3-letter uppercase ISO currency code without symbols or numbers
+  const rawCurrency = typeof cleaned.currency === "string" ? cleaned.currency : "BDT";
+  const normalizedCurrency = rawCurrency.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, 3);
+  cleaned.currency = normalizedCurrency.length === 3 ? normalizedCurrency : "BDT";
+
+  // Normalize contents array if provided
+  let derivedFromContents = 0;
+  if (Array.isArray(cleaned.contents)) {
+    cleaned.contents = cleaned.contents.map((item: any) => {
+      const qty = Math.max(1, Number(item?.quantity) || 1);
+      const price = Math.max(0, Number(item?.item_price) || 0);
+      derivedFromContents += qty * price;
+      return {
+        ...item,
+        quantity: qty,
+        item_price: Number(price.toFixed(2)),
+      };
+    });
+  }
+
+  // Guarantee numeric value (and > 0 for Purchase)
+  let numericValue = Number(cleaned.value);
+  if (!Number.isFinite(numericValue) || numericValue <= 0) {
+    numericValue = derivedFromContents;
+  }
+  numericValue = Number.isFinite(numericValue) ? Number(Math.max(0, numericValue).toFixed(2)) : 0;
+
+  // Meta requires Purchase value to be strictly > 0
+  if (eventName === "Purchase" && numericValue <= 0) {
+    console.warn("[fpixel] Skipping Purchase event because numeric value <= 0:", eventData);
+    return null;
+  }
+
+  cleaned.value = numericValue;
+  return cleaned;
+};
+
 // Helper to fire both Pixel and CAPI simultaneously
 export const trackEvent = (
   eventName: string,
@@ -556,6 +617,11 @@ export const trackEvent = (
   const eventId = customEventId || (typeof crypto !== "undefined" && crypto.randomUUID 
     ? crypto.randomUUID() 
     : `evt_${new Date().getTime()}_${Math.random().toString(36).substring(2, 9)}`);
+
+  const sanitizedEventData = sanitizeCommerceEventData(eventName, eventData);
+  if (!sanitizedEventData) {
+    return eventId;
+  }
     
   const currentUrl = typeof window !== "undefined" ? window.location.href : "";
   const finalUserData = getEnrichedUserData(userData);
@@ -569,7 +635,7 @@ export const trackEvent = (
         window.fbq("init", FB_PIXEL_ID, advancedMatchingData);
       }
     }
-    window.fbq("track", eventName, eventData, { eventID: eventId });
+    window.fbq("track", eventName, sanitizedEventData, { eventID: eventId });
   }
 
   // 1b. Mirror ecommerce events to Google Tag / GTM dataLayer & gtag
@@ -586,35 +652,35 @@ export const trackEvent = (
     if (gaEventName) {
       const gaPayload: Record<string, any> = {
         event_id: eventId,
-        ...(eventData.currency ? { currency: eventData.currency } : { currency: "BDT" }),
-        ...(eventData.value !== undefined ? { value: Number(eventData.value) || 0 } : {}),
-        ...(eventData.transaction_id || eventData.order_id
-          ? { transaction_id: eventData.transaction_id || eventData.order_id }
+        ...(sanitizedEventData.currency ? { currency: sanitizedEventData.currency } : { currency: "BDT" }),
+        ...(sanitizedEventData.value !== undefined ? { value: Number(sanitizedEventData.value) || 0 } : {}),
+        ...(sanitizedEventData.transaction_id || sanitizedEventData.order_id
+          ? { transaction_id: sanitizedEventData.transaction_id || sanitizedEventData.order_id }
           : {}),
         ...(gaEventName === "purchase" ? { affiliation: "POSHPLEX" } : {}),
-        ...(eventData.shipping !== undefined ? { shipping: Number(eventData.shipping) || 0 } : {}),
-        ...(eventData.tax !== undefined ? { tax: Number(eventData.tax) || 0 } : {}),
-        ...(eventData.coupon ? { coupon: eventData.coupon } : {}),
-        ...(eventData.search_string ? { search_term: eventData.search_string } : {}),
+        ...(sanitizedEventData.shipping !== undefined ? { shipping: Number(sanitizedEventData.shipping) || 0 } : {}),
+        ...(sanitizedEventData.tax !== undefined ? { tax: Number(sanitizedEventData.tax) || 0 } : {}),
+        ...(sanitizedEventData.coupon ? { coupon: sanitizedEventData.coupon } : {}),
+        ...(sanitizedEventData.search_string ? { search_term: sanitizedEventData.search_string } : {}),
       };
-      if (Array.isArray(eventData.contents) && eventData.contents.length > 0) {
-        gaPayload.items = eventData.contents.map((item: any, idx: number) => ({
+      if (Array.isArray(sanitizedEventData.contents) && sanitizedEventData.contents.length > 0) {
+        gaPayload.items = sanitizedEventData.contents.map((item: any, idx: number) => ({
           item_id: String(item.id || ""),
-          item_name: item.name || eventData.content_name || "",
+          item_name: item.name || sanitizedEventData.content_name || "",
           item_brand: "POSHPLEX",
           ...(item.variant ? { item_variant: item.variant } : {}),
           index: idx,
           price: item.item_price !== undefined ? Number(item.item_price) : undefined,
           quantity: item.quantity !== undefined ? Number(item.quantity) : 1,
         }));
-      } else if (Array.isArray(eventData.content_ids) && eventData.content_ids.length > 0) {
-        gaPayload.items = eventData.content_ids.map((id: any, idx: number) => ({
+      } else if (Array.isArray(sanitizedEventData.content_ids) && sanitizedEventData.content_ids.length > 0) {
+        gaPayload.items = sanitizedEventData.content_ids.map((id: any, idx: number) => ({
           item_id: String(id),
-          item_name: eventData.content_name || "",
+          item_name: sanitizedEventData.content_name || "",
           item_brand: "POSHPLEX",
           index: idx,
-          price: eventData.value !== undefined ? Number(eventData.value) : undefined,
-          quantity: eventData.num_items !== undefined ? Number(eventData.num_items) : 1,
+          price: sanitizedEventData.value !== undefined ? Number(sanitizedEventData.value) : undefined,
+          quantity: sanitizedEventData.num_items !== undefined ? Number(sanitizedEventData.num_items) : 1,
         }));
       }
 
@@ -627,7 +693,7 @@ export const trackEvent = (
   }
 
   // 2. Fire Server-Side CAPI
-  sendServerEvent(eventName, eventData, finalUserData, eventId, currentUrl);
+  sendServerEvent(eventName, sanitizedEventData, finalUserData, eventId, currentUrl);
 
   return eventId;
 };

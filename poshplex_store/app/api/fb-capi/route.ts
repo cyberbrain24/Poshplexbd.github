@@ -550,6 +550,51 @@ export async function POST(req: Request) {
       }
     });
 
+    // 8. Sanitize custom_data (guarantee valid currency and numeric value for commerce events)
+    const commerceEvents = new Set(["Purchase", "InitiateCheckout", "AddToCart", "ViewContent"]);
+    const sanitizedCustomData: Record<string, any> = eventData && typeof eventData === "object" ? { ...eventData } : {};
+    Object.keys(sanitizedCustomData).forEach((key) => {
+      if (sanitizedCustomData[key] === undefined || sanitizedCustomData[key] === null) {
+        delete sanitizedCustomData[key];
+      }
+    });
+
+    if (commerceEvents.has(eventName)) {
+      const rawCurrency = typeof sanitizedCustomData.currency === "string" ? sanitizedCustomData.currency : "BDT";
+      const cleanCurrency = rawCurrency.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, 3);
+      sanitizedCustomData.currency = cleanCurrency.length === 3 ? cleanCurrency : "BDT";
+
+      let derivedTotal = 0;
+      if (Array.isArray(sanitizedCustomData.contents)) {
+        sanitizedCustomData.contents = sanitizedCustomData.contents.map((item: any) => {
+          const qty = Math.max(1, Number(item?.quantity) || 1);
+          const price = Math.max(0, Number(item?.item_price) || 0);
+          derivedTotal += qty * price;
+          return {
+            ...item,
+            quantity: qty,
+            item_price: Number(price.toFixed(2)),
+          };
+        });
+      }
+
+      let numericVal = Number(sanitizedCustomData.value);
+      if (!Number.isFinite(numericVal) || numericVal <= 0) {
+        numericVal = derivedTotal;
+      }
+      sanitizedCustomData.value = Number.isFinite(numericVal)
+        ? Number(Math.max(0, numericVal).toFixed(2))
+        : 0;
+
+      // Meta Conversions API requires Purchase value > 0
+      if (eventName === "Purchase" && sanitizedCustomData.value <= 0) {
+        return NextResponse.json(
+          { skipped: true, reason: "Purchase event skipped: value must be greater than 0" },
+          { status: 200 }
+        );
+      }
+    }
+
     const payload = {
       data: [
         {
@@ -559,7 +604,7 @@ export async function POST(req: Request) {
           event_id: eventId,
           event_source_url: eventSourceUrl,
           user_data: hashedUserData,
-          custom_data: eventData,
+          custom_data: sanitizedCustomData,
         },
       ],
     };
