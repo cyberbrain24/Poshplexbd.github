@@ -320,6 +320,16 @@ const CLOUDFLARE_IPV4_CIDRS = [
 
 const SERVER_ORIGIN_IPS = new Set(["185.227.134.236"]);
 
+const CLOUDFLARE_IPV6_PREFIXES = [
+  "2400:cb00:",
+  "2606:4700:",
+  "2803:f800:",
+  "2405:b500:",
+  "2405:8100:",
+  "2a06:98c0:",
+  "2c0f:f248:",
+];
+
 /**
  * Check if an IP address belongs to private, loopback, reserved, origin server, or CDN proxy subnets
  */
@@ -349,7 +359,8 @@ const isPrivateOrReservedIP = (ip: string): boolean => {
     clean === "::" ||
     clean.startsWith("fc") ||
     clean.startsWith("fd") ||
-    clean.startsWith("fe80")
+    clean.startsWith("fe80") ||
+    CLOUDFLARE_IPV6_PREFIXES.some((prefix) => clean.startsWith(prefix))
   ) {
     return true;
   }
