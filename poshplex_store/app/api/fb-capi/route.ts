@@ -276,7 +276,52 @@ const inferGenderFromNameServer = (name?: string): "m" | "f" | undefined => {
 };
 
 /**
- * Check if an IP address belongs to private, loopback, or reserved subnets
+ * Check if an IPv4 address falls inside a CIDR range (e.g. Cloudflare edge proxy ranges)
+ */
+const ipv4ToInt = (ip: string): number | null => {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  let num = 0;
+  for (const part of parts) {
+    const octet = Number(part);
+    if (!Number.isInteger(octet) || octet < 0 || octet > 255) return null;
+    num = (num << 8) | octet;
+  }
+  return num >>> 0;
+};
+
+const isInCidrV4 = (ip: string, cidr: string): boolean => {
+  const [range, bitsStr] = cidr.split("/");
+  const ipInt = ipv4ToInt(ip);
+  const rangeInt = ipv4ToInt(range);
+  const bits = Number(bitsStr);
+  if (ipInt === null || rangeInt === null || !Number.isInteger(bits)) return false;
+  const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+  return (ipInt & mask) === (rangeInt & mask);
+};
+
+const CLOUDFLARE_IPV4_CIDRS = [
+  "173.245.48.0/20",
+  "103.21.244.0/22",
+  "103.22.200.0/22",
+  "103.31.4.0/22",
+  "141.101.64.0/18",
+  "108.162.192.0/18",
+  "190.93.240.0/20",
+  "188.114.96.0/20",
+  "197.234.240.0/22",
+  "198.41.128.0/17",
+  "162.158.0.0/15",
+  "104.16.0.0/13",
+  "104.24.0.0/14",
+  "172.64.0.0/13",
+  "131.0.72.0/22",
+];
+
+const SERVER_ORIGIN_IPS = new Set(["185.227.134.236"]);
+
+/**
+ * Check if an IP address belongs to private, loopback, reserved, origin server, or CDN proxy subnets
  */
 const isPrivateOrReservedIP = (ip: string): boolean => {
   const clean = ip.trim().toLowerCase().replace(/^::ffff:/, "");
@@ -284,6 +329,7 @@ const isPrivateOrReservedIP = (ip: string): boolean => {
     clean === "0.0.0.0" ||
     clean === "1.2.3.4" ||
     clean === "127.0.0.1" ||
+    SERVER_ORIGIN_IPS.has(clean) ||
     clean.startsWith("127.") ||
     clean.startsWith("10.") ||
     clean.startsWith("192.168.") ||
@@ -305,6 +351,9 @@ const isPrivateOrReservedIP = (ip: string): boolean => {
     clean.startsWith("fd") ||
     clean.startsWith("fe80")
   ) {
+    return true;
+  }
+  if (CLOUDFLARE_IPV4_CIDRS.some((cidr) => isInCidrV4(clean, cidr))) {
     return true;
   }
   return false;
