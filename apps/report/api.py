@@ -73,38 +73,46 @@ def get_sales_report(
             meta_since = str(y_dhaka.date())
             meta_until = str(now_dhaka.date())
         elif preset_clean == "7_days":
-            start_dt = now_dhaka - timedelta(days=7)
+            start_dt = (now_dhaka - timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
             qs = qs.filter(created_at__gte=start_dt)
-            meta_since = str((now_dhaka - timedelta(days=7)).date())
+            meta_since = str(start_dt.date())
             meta_until = str(now_dhaka.date())
         elif preset_clean == "1_month":
-            start_dt = now_dhaka - timedelta(days=30)
+            start_dt = (now_dhaka - timedelta(days=30)).replace(hour=0, minute=0, second=0, microsecond=0)
             qs = qs.filter(created_at__gte=start_dt)
-            meta_since = str((now_dhaka - timedelta(days=30)).date())
+            meta_since = str(start_dt.date())
             meta_until = str(now_dhaka.date())
     else:
         # Fallback to date_from / date_to if custom range
         if date_from:
             parsed_dt = parse_datetime(date_from)
-            if not parsed_dt:
+            if parsed_dt:
+                if timezone.is_naive(parsed_dt):
+                    parsed_dt = timezone.make_aware(parsed_dt, dhaka_tz)
+                else:
+                    parsed_dt = parsed_dt.astimezone(dhaka_tz)
+                meta_since = str(parsed_dt.date())
+            else:
                 parsed_d = parse_date(date_from)
                 if parsed_d:
                     parsed_dt = timezone.make_aware(datetime.combine(parsed_d, time.min), dhaka_tz)
                     meta_since = str(parsed_d)
-            else:
-                meta_since = str(parsed_dt.date())
             if parsed_dt:
                 qs = qs.filter(created_at__gte=parsed_dt)
                 
         if date_to:
             parsed_dt = parse_datetime(date_to)
-            if not parsed_dt:
+            if parsed_dt:
+                if timezone.is_naive(parsed_dt):
+                    parsed_dt = timezone.make_aware(parsed_dt, dhaka_tz)
+                else:
+                    parsed_dt = parsed_dt.astimezone(dhaka_tz)
+                meta_until = str(parsed_dt.date())
+            else:
                 parsed_d = parse_date(date_to)
                 if parsed_d:
                     parsed_dt = timezone.make_aware(datetime.combine(parsed_d, time.max), dhaka_tz)
                     meta_until = str(parsed_d)
-            else:
-                meta_until = str(parsed_dt.date())
             if parsed_dt:
                 qs = qs.filter(created_at__lte=parsed_dt)
 

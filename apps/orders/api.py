@@ -1062,7 +1062,7 @@ def list_orders(
             Q(user__last_name__icontains=search)
         ).distinct()
 
-    if status:
+    if status and status.strip().lower() != "all":
         if status == "delayed":
             cutoff_24h = timezone.now() - timedelta(hours=24)
             qs = qs.filter(
@@ -2121,7 +2121,7 @@ def list_fulfillment_queue(
     active_statuses = ['placed', 'review', 'pending', 'approval_pending']
     qs = Order.objects.filter(status__in=active_statuses).prefetch_related('items', 'payments', 'returns', 'status_history').select_related('user')
     
-    if status:
+    if status and status.strip().lower() != "all":
         if status == "delayed":
             cutoff_24h = timezone.now() - timedelta(hours=24)
             qs = qs.filter(

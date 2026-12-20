@@ -64,20 +64,22 @@ export const ReportsPage: React.FC = () => {
     }
   };
   const fetchReport = async () => {
-    setLoading(true);
     let fromDate: string | null = null;
     let toDate: string | null = null;
     let preset: string | null = null;
 
     if (filterType === "custom") {
-      if (dateRange[0] && dateRange[1]) {
-        // Send YYYY-MM-DD for clean timezone-agnostic boundaries
-        fromDate = dateRange[0].format("YYYY-MM-DD");
-        toDate = dateRange[1].format("YYYY-MM-DD");
+      if (!dateRange || !dateRange[0] || !dateRange[1]) {
+        // Wait until both start and end date/time are selected before querying custom range
+        return;
       }
+      fromDate = dateRange[0].format("YYYY-MM-DD HH:mm:ss");
+      toDate = dateRange[1].format("YYYY-MM-DD HH:mm:ss");
     } else {
       preset = filterType;
     }
+
+    setLoading(true);
 
     try {
       const token = localStorage.getItem("poshplex_access_token");
@@ -195,8 +197,11 @@ export const ReportsPage: React.FC = () => {
             <Option value="custom">Custom Range</Option>
           </Select>
           {filterType === "custom" && (
-            <RangePicker 
-              onChange={(dates) => setDateRange(dates as [dayjs.Dayjs, dayjs.Dayjs])} 
+            <RangePicker
+              showTime={{ format: "HH:mm" }}
+              format="YYYY-MM-DD HH:mm"
+              value={dateRange}
+              onChange={(dates) => setDateRange(dates ? [dates[0], dates[1]] : [null, null])}
             />
           )}
         </Space>

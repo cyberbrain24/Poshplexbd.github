@@ -120,9 +120,11 @@ export const Orders: React.FC = () => {
   const [phoneLookupLoading, setPhoneLookupLoading] = useState(false);
   const [phoneMatchedName, setPhoneMatchedName] = useState<string | null>(null);
   const lastAutoFilledPhoneRef = useRef<string>("");
+  const fetchSeqRef = useRef(0);
 
   // Fetch orders from API
   const fetchOrders = async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
       const params: any = {
@@ -130,7 +132,7 @@ export const Orders: React.FC = () => {
         limit: pageSize
       };
       if (searchText) params.search = searchText;
-      if (activeTab !== "all") params.status = activeTab;
+      if (activeTab && activeTab !== "all") params.status = activeTab;
       if (filterPaymentStatus) params.payment_status = filterPaymentStatus;
       if (filterPaymentMethod) params.payment_method = filterPaymentMethod;
       if (filterCourier) params.courier = filterCourier;
@@ -140,14 +142,16 @@ export const Orders: React.FC = () => {
         params,
         headers: { Authorization: `Bearer ${token}` }
       });
-      setOrders(res.data.results);
-      setTotalCount(res.data.count);
+      if (seq !== fetchSeqRef.current) return;
+      setOrders(res.data.results || []);
+      setTotalCount(res.data.count || 0);
 
       const countsRes = await axios.get(`${API_URL}/counts`, { headers: { Authorization: `Bearer ${token}` } });
+      if (seq !== fetchSeqRef.current) return;
       setOrderCounts(countsRes.data);
 
     } catch (err: any) { if (err?.response?.status !== 403) message.error("Failed to load orders."); } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) setLoading(false);
     }
   };
 
@@ -1117,6 +1121,7 @@ export const Orders: React.FC = () => {
                   key={tab.key}
                   type="button"
                   onClick={(e) => {
+                    setCurrentPage(1);
                     setActiveTab(tab.key);
                     try {
                       (e.currentTarget as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });

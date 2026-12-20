@@ -338,6 +338,39 @@ export default function ProductDetailClient({
       }
     }
   };
+
+  /* ── YouTube video embed parser (supports watch, shorts, youtu.be, embed, live) ── */
+  const youtubeEmbed = React.useMemo(() => {
+    const raw = (product.youtube_video_url || "").trim();
+    if (!raw) return null;
+    try {
+      const normalized = raw.startsWith("http") ? raw : `https://${raw}`;
+      const u = new URL(normalized);
+      let videoId = "";
+      let isShort = false;
+      if (u.hostname.includes("youtu.be")) {
+        videoId = u.pathname.replace(/^\/+/, "").split("/")[0];
+      } else if (u.pathname.startsWith("/shorts/")) {
+        videoId = u.pathname.split("/shorts/")[1]?.split("/")[0] || "";
+        isShort = true;
+      } else if (u.pathname.startsWith("/embed/")) {
+        videoId = u.pathname.split("/embed/")[1]?.split("/")[0] || "";
+      } else if (u.pathname.startsWith("/live/")) {
+        videoId = u.pathname.split("/live/")[1]?.split("/")[0] || "";
+      } else {
+        videoId = u.searchParams.get("v") || "";
+      }
+      if (!videoId) return null;
+      return {
+        videoId,
+        isShort,
+        embedUrl: `https://www.youtube.com/embed/${videoId}?rel=0`,
+        watchUrl: normalized,
+      };
+    } catch {
+      return null;
+    }
+  }, [product.youtube_video_url]);
   const missingKeys = Object.keys(attributeGroups).filter(k => !selectedAttributes[k]);
   const placeholderText = missingKeys.length > 0
     ? `CHOOSE ${missingKeys.map(k => k.toLowerCase()).join(" & ")}`
@@ -502,6 +535,46 @@ export default function ProductDetailClient({
                 ))}
               </div>
             </>
+          )}
+
+          {/* Product YouTube Video (when configured) */}
+          {youtubeEmbed && (
+            <div style={{ padding: "16px", background: "#fff", borderTop: "1px solid #eee" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "#111" }}>
+                  Product Video
+                </span>
+                <a
+                  href={youtubeEmbed.watchUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ fontSize: 12, color: "#555", textDecoration: "underline" }}
+                >
+                  Watch on YouTube
+                </a>
+              </div>
+              <div
+                style={{
+                  position: "relative",
+                  width: "100%",
+                  maxWidth: youtubeEmbed.isShort ? 360 : "100%",
+                  aspectRatio: youtubeEmbed.isShort ? "9 / 16" : "16 / 9",
+                  margin: youtubeEmbed.isShort ? "0 auto" : undefined,
+                  background: "#000",
+                  overflow: "hidden",
+                  borderRadius: 4,
+                }}
+              >
+                <iframe
+                  src={youtubeEmbed.embedUrl}
+                  title={`${product.name} video`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  loading="lazy"
+                  style={{ width: "100%", height: "100%", border: 0 }}
+                />
+              </div>
+            </div>
           )}
         </div>
 
