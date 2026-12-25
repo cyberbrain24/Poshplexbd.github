@@ -116,7 +116,7 @@ export default function StoreLocatorPage() {
               </div>
               <div>
                 <h4 style={{ fontSize: 15, fontWeight: 700, color: "var(--text-main)", marginBottom: 4 }}>Call Us</h4>
-                <p style={{ fontSize: 14, color: "var(--text-muted)" }}>+88 01887 362831</p>
+                <p style={{ fontSize: 14, color: "var(--text-muted)" }}>+88 01973 945439</p>
               </div>
             </div>
           </div>
