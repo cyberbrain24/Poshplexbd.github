@@ -445,8 +445,9 @@ export default function ProductDetailClient({
         }}
       >
 
-        {/* LEFT: Image Gallery */}
-        <div className="product-gallery-container" style={{ position: "relative", width: "100%", background: "#f0f0f3", overflow: "hidden" }}>
+        {/* LEFT: Image Gallery + Product Videos below image */}
+        <div className="product-gallery-container" style={{ width: "100%", background: "#fff" }}>
+          <div style={{ position: "relative", width: "100%", background: "#f0f0f3", overflow: "hidden" }}>
           <div
             className="product-gallery-inner hide-scrollbar"
             style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", width: "100%", cursor: "zoom-in", scrollBehavior: "smooth" }}
@@ -577,6 +578,83 @@ export default function ProductDetailClient({
                 ))}
               </div>
             </>
+          )}
+          </div>
+
+          {/* ── Product Videos (directly below product image, 3 columns per row) ── */}
+          {productVideos.length > 0 && (
+            <div className="product-videos-wrapper">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.8px", color: "#111" }}>
+                  {productVideos.length === 1 ? "Product Video" : "Product Videos"}
+                </span>
+              </div>
+              <div className="product-videos-grid">
+                {productVideos.map((vid, idx) => (
+                  <div
+                    key={vid.key}
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      background: "#fff",
+                      border: "1px solid #eee",
+                      borderRadius: 6,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: "relative",
+                        width: "100%",
+                        aspectRatio: allVideosAreShorts ? "9 / 16" : "16 / 9",
+                        background: "#000",
+                      }}
+                    >
+                      {vid.type === "youtube" ? (
+                        <iframe
+                          src={vid.src}
+                          title={`${product.name} video ${idx + 1}`}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          loading="lazy"
+                          style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+                        />
+                      ) : (
+                        <video
+                          src={vid.src}
+                          controls
+                          playsInline
+                          muted={!!product.video_mute}
+                          autoPlay={!!product.video_autoplay}
+                          preload="metadata"
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                        />
+                      )}
+                    </div>
+                    {vid.type === "youtube" && (
+                      <a
+                        href={vid.watchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          fontSize: 11,
+                          color: "#333",
+                          textDecoration: "underline",
+                          padding: "6px 8px",
+                          textAlign: "center",
+                          display: "block",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        YouTube ↗
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
 
@@ -1313,76 +1391,6 @@ export default function ProductDetailClient({
         </div>
       </div>
 
-      {/* ── Product Videos (3 columns per row) ── */}
-      {productVideos.length > 0 && (
-        <div className="product-videos-wrapper">
-          <h2 style={{ fontSize: 13, fontWeight: 800, textTransform: "uppercase", letterSpacing: "1.5px", color: "var(--text-muted)", borderBottom: "1px solid var(--border-glass)", paddingBottom: 16, marginBottom: 24 }}>
-            {productVideos.length === 1 ? "Product Video" : "Product Videos"}
-          </h2>
-          <div className="product-videos-grid">
-            {productVideos.map((vid, idx) => (
-              <div
-                key={vid.key}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                  background: "#fff",
-                  border: "1px solid #eee",
-                  borderRadius: 6,
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    position: "relative",
-                    width: "100%",
-                    aspectRatio: allVideosAreShorts ? "9 / 16" : "16 / 9",
-                    background: "#000",
-                  }}
-                >
-                  {vid.type === "youtube" ? (
-                    <iframe
-                      src={vid.src}
-                      title={`${product.name} video ${idx + 1}`}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      loading="lazy"
-                      style={{ width: "100%", height: "100%", border: 0, display: "block" }}
-                    />
-                  ) : (
-                    <video
-                      src={vid.src}
-                      controls
-                      playsInline
-                      muted={!!product.video_mute}
-                      autoPlay={!!product.video_autoplay}
-                      preload="metadata"
-                      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                    />
-                  )}
-                </div>
-                {vid.type === "youtube" && (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 12px 10px" }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "#555" }}>
-                      Video {idx + 1}
-                    </span>
-                    <a
-                      href={vid.watchUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ fontSize: 11, color: "#111", textDecoration: "underline" }}
-                    >
-                      Watch on YouTube
-                    </a>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* ── Related Products ── */}
       <div className="related-products-wrapper">
         <h2 style={{ fontSize: 13, fontWeight: 800, textTransform: "uppercase", letterSpacing: "1.5px", color: "var(--text-muted)", borderBottom: "1px solid var(--border-glass)", paddingBottom: 16, marginBottom: 32 }}>
@@ -1480,14 +1488,15 @@ export default function ProductDetailClient({
           display: none;
         }
         .product-videos-wrapper {
-          max-width: 1400px;
-          margin: 48px auto 0;
-          padding: 0 40px;
+          width: 100%;
+          padding: 14px 12px 16px;
+          background: #fff;
+          border-top: 1px solid #eee;
         }
         .product-videos-grid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 20px;
+          gap: 10px;
         }
         .related-products-wrapper {
           max-width: 1400px;
@@ -1579,12 +1588,11 @@ export default function ProductDetailClient({
             transform: scale(1.2);
           }
           .product-videos-wrapper {
-            margin-top: 24px !important;
-            padding: 0 16px !important;
+            padding: 12px 12px 4px !important;
           }
           .product-videos-grid {
-            grid-template-columns: 1fr !important;
-            gap: 16px !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 8px !important;
           }
           .related-products-wrapper {
             margin-top: 24px !important;
