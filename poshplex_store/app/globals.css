@@ -1263,19 +1263,34 @@ input:focus, select:focus, textarea:focus {
 @keyframes poshProductAura {
   0%, 100% {
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--prod-glow, #e11d48) 30%, transparent),
-      0 4px 18px -6px color-mix(in srgb, var(--prod-glow, #e11d48) 38%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--prod-glow, #e11d48) 55%, transparent),
+      0 4px 16px -2px color-mix(in srgb, var(--prod-glow, #e11d48) 52%, transparent),
+      0 0 12px 0 color-mix(in srgb, var(--prod-glow, #e11d48) 28%, transparent);
   }
   50% {
     box-shadow:
-      0 0 0 1.5px color-mix(in srgb, var(--prod-glow, #e11d48) 72%, transparent),
-      0 10px 30px -4px color-mix(in srgb, var(--prod-glow, #e11d48) 58%, transparent);
+      0 0 0 2px color-mix(in srgb, var(--prod-glow, #e11d48) 95%, #111),
+      0 8px 28px 0 color-mix(in srgb, var(--prod-glow, #e11d48) 78%, transparent),
+      0 0 22px 2px color-mix(in srgb, var(--prod-glow, #e11d48) 45%, transparent);
   }
 }
 
 @keyframes poshBadgeGlint {
-  0%, 60% { transform: translateX(-140%) skewX(-20deg); }
-  100% { transform: translateX(220%) skewX(-20deg); }
+  0%, 32% { transform: translateX(-140%) skewX(-20deg); }
+  100% { transform: translateX(240%) skewX(-20deg); }
+}
+
+@keyframes poshBadgeDotPulse {
+  0%, 100% {
+    transform: scale(0.9);
+    opacity: 0.85;
+    box-shadow: 0 0 4px var(--prod-glow, #e11d48);
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 1;
+    box-shadow: 0 0 10px 2px var(--prod-glow, #e11d48);
+  }
 }
 
 /* --- 1A. Parent Category on Home "Shop by Category" (Editorial Halo) --- */
@@ -1524,27 +1539,53 @@ input:focus, select:focus, textarea:focus {
   pointer-events: none;
 }
 
-/* --- 3. Product Card Glow ("Aura Frame" — elevated editorial gallery frame) --- */
+/* --- 3. Product Card Glow ("Aura Frame" — high-contrast fast racing rim for white backgrounds) --- */
 .product-card-glow {
   position: relative;
-  border-radius: 6px;
-  padding: 4px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--prod-glow, #e11d48) 8%, #ffffff) 0%,
-    #ffffff 60%,
-    color-mix(in srgb, var(--prod-glow, #e11d48) 5%, #ffffff) 100%
+  border-radius: 8px;
+  padding: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--prod-glow, #e11d48) 22%, #111116);
+  animation: poshProductAura 1.6s ease-in-out infinite;
+  transition: transform 0.2s ease;
+}
+
+.product-card-glow::before {
+  content: "";
+  position: absolute;
+  inset: -100%;
+  background: conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--prod-glow, #e11d48) 20%, #111116) 0deg,
+    var(--prod-glow, #e11d48) 70deg,
+    #ffffff 105deg,
+    var(--prod-glow, #e11d48) 140deg,
+    color-mix(in srgb, var(--prod-glow, #e11d48) 22%, #111116) 180deg,
+    var(--prod-glow, #e11d48) 250deg,
+    #ffffff 285deg,
+    var(--prod-glow, #e11d48) 320deg,
+    color-mix(in srgb, var(--prod-glow, #e11d48) 20%, #111116) 360deg
   );
-  animation: poshProductAura 4.2s ease-in-out infinite;
-  transition: transform 0.25s ease;
+  animation: poshOrbitSpin 2.2s linear infinite;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.product-card-glow > a {
+  position: relative;
+  z-index: 1;
+  background: #ffffff;
+  border-radius: 5px;
+  overflow: hidden;
+  padding-bottom: 4px;
 }
 
 .product-card-glow:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
 .product-card-glow .product-card-media-box {
-  border-radius: 4px;
+  border-radius: 5px 5px 0 0;
   overflow: hidden;
 }
 
@@ -1561,8 +1602,9 @@ input:focus, select:focus, textarea:focus {
   gap: 5px;
   padding: 4px 10px;
   border-radius: 3px;
-  background: rgba(17, 17, 22, 0.88);
-  border-left: 2.5px solid var(--prod-glow, #e11d48);
+  background: rgba(14, 14, 18, 0.94);
+  border: 1px solid color-mix(in srgb, var(--prod-glow, #e11d48) 70%, transparent);
+  border-left: 3px solid var(--prod-glow, #e11d48);
   color: #ffffff;
   font-size: 9px;
   font-weight: 800;
@@ -1571,7 +1613,9 @@ input:focus, select:focus, textarea:focus {
   line-height: 1.1;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.35),
+    0 0 12px color-mix(in srgb, var(--prod-glow, #e11d48) 50%, transparent);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1582,17 +1626,18 @@ input:focus, select:focus, textarea:focus {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
-  animation: poshBadgeGlint 4.4s ease-in-out infinite;
+  background: linear-gradient(110deg, transparent 15%, rgba(255, 255, 255, 0.45) 50%, transparent 85%);
+  animation: poshBadgeGlint 2s ease-in-out infinite;
   pointer-events: none;
 }
 
 .product-custom-badge-dot {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--prod-glow, #e11d48);
-  box-shadow: 0 0 6px var(--prod-glow, #e11d48);
+  box-shadow: 0 0 8px var(--prod-glow, #e11d48);
+  animation: poshBadgeDotPulse 1s ease-in-out infinite;
   flex-shrink: 0;
 }
 
@@ -1631,7 +1676,9 @@ input:focus, select:focus, textarea:focus {
   .mob-subcat-glow-child .mobile-subcategory-thumb::after,
   .subpill-glow-child::after,
   .product-card-glow,
-  .product-custom-badge::after {
+  .product-card-glow::before,
+  .product-custom-badge::after,
+  .product-custom-badge-dot {
     animation: none !important;
   }
 }
