@@ -11,6 +11,7 @@ import { Heart, Star, ChevronDown, ChevronUp, Minus, Plus, Camera, X, Send, Chev
 import { toast } from 'react-hot-toast';
 import { fetchWithAuth } from "../../utils/fetchWithAuth";
 import { useCart } from "../../../context/CartContext";
+import { useMusic } from "../../../context/MusicContext";
 import ProductCard from "../../components/ProductCard";
 import CommunityReviewsSection from "../../components/CommunityReviewsSection";
 import BuyMoreAndSave from "./BuyMoreAndSave";
@@ -61,6 +62,7 @@ export default function ProductDetailClient({
 }) {
   const router = useRouter();
   const { addToCart } = useCart();
+  const { pauseForVideo, resumeAfterVideo } = useMusic();
 
   /* variant state */
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
@@ -429,19 +431,32 @@ export default function ProductDetailClient({
   /* ── Video popup lightbox state (dark blurred backdrop + close button, guarantees single video playing) ── */
   const [activePopupVideo, setActivePopupVideo] = useState<(typeof productVideos)[number] | null>(null);
 
+  const closePopupVideo = useCallback(() => {
+    setActivePopupVideo(null);
+    // Resume storefront background music if it was playing before the video opened
+    resumeAfterVideo();
+  }, [resumeAfterVideo]);
+
   useEffect(() => {
     if (!activePopupVideo) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setActivePopupVideo(null);
+      if (e.key === "Escape") closePopupVideo();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [activePopupVideo]);
+  }, [activePopupVideo, closePopupVideo]);
+
+  // Safety cleanup: resume music if user navigates away while video popup is still open
+  useEffect(() => {
+    return () => {
+      resumeAfterVideo();
+    };
+  }, [resumeAfterVideo]);
 
   /* ── Single-active-video playback coordinator (YouTube iframes + HTML5 videos) ── */
   const ytIframeRefs = React.useRef<Record<string, HTMLIFrameElement | null>>({});
@@ -690,6 +705,8 @@ export default function ProductDetailClient({
                     aria-label={`Play ${product.name} video ${idx + 1}`}
                     onClick={() => {
                       pauseOtherVideos(vid.key);
+                      // Pause background music if currently running while video plays
+                      pauseForVideo();
                       setActivePopupVideo(vid);
                     }}
                     style={{
@@ -1531,7 +1548,7 @@ export default function ProductDetailClient({
           role="dialog"
           aria-modal="true"
           aria-label="Product video player"
-          onClick={() => setActivePopupVideo(null)}
+          onClick={closePopupVideo}
           style={{
             position: "fixed",
             inset: 0,
@@ -1550,7 +1567,7 @@ export default function ProductDetailClient({
             aria-label="Close video popup"
             onClick={(e) => {
               e.stopPropagation();
-              setActivePopupVideo(null);
+              closePopupVideo();
             }}
             style={{
               position: "absolute",

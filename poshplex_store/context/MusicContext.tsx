@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useRef } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import { usePathname } from "next/navigation";
 
 export interface Track {
@@ -26,6 +26,8 @@ interface MusicContextType {
   duration: number;
   play: () => void;
   pause: () => void;
+  pauseForVideo: () => void;
+  resumeAfterVideo: () => void;
   skipNext: () => void;
   skipPrev: () => void;
   toggleLoop: () => void;
@@ -56,12 +58,18 @@ export const MusicProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const tracksRef = useRef<Track[]>([]);
   const isLoopingRef = useRef<boolean>(false);
+  const isPlayingRef = useRef<boolean>(false);
+  const pausedByVideoRef = useRef<boolean>(false);
   const pathname = usePathname();
 
   // Sync refs to avoid stale closures in event listeners
   useEffect(() => {
     tracksRef.current = tracks;
   }, [tracks]);
+
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
 
   useEffect(() => {
     isLoopingRef.current = isLooping;
@@ -258,6 +266,46 @@ export const MusicProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  const pauseForVideo = useCallback(() => {
+    // Pause background music if currently playing and remember to resume after video closes
+    const audioPlaying = audioRef.current ? !audioRef.current.paused : false;
+    if (isPlayingRef.current || audioPlaying) {
+      pausedByVideoRef.current = true;
+      isPlayingRef.current = false;
+      setIsPlaying(false);
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+    }
+  }, []);
+
+  const resumeAfterVideo = useCallback(() => {
+    // Auto-resume music synchronously inside the close user gesture for mobile Safari/Chrome compatibility
+    if (pausedByVideoRef.current) {
+      pausedByVideoRef.current = false;
+      isPlayingRef.current = true;
+      setIsPlaying(true);
+      if (audioRef.current) {
+        audioRef.current.play().catch(() => {
+          isPlayingRef.current = false;
+          setIsPlaying(false);
+        });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    // Global DOM event hooks so any storefront video player can pause/resume music safely
+    const onVideoPlay = () => pauseForVideo();
+    const onVideoClose = () => resumeAfterVideo();
+    document.addEventListener("poshplex-video-play", onVideoPlay);
+    document.addEventListener("poshplex-video-close", onVideoClose);
+    return () => {
+      document.removeEventListener("poshplex-video-play", onVideoPlay);
+      document.removeEventListener("poshplex-video-close", onVideoClose);
+    };
+  }, []);
+
   const toggleLoop = () => setIsLooping(prev => !prev);
   
   const seek = (time: number) => {
@@ -346,6 +394,8 @@ export const MusicProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       duration,
       play,
       pause,
+      pauseForVideo,
+      resumeAfterVideo,
       skipNext,
       skipPrev,
       toggleLoop,
