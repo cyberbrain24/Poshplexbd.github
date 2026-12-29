@@ -21,6 +21,7 @@ const MusicLibrary = React.lazy(() => import("./pages/music"));
 const SettingsPage = React.lazy(() => import("./pages/settings"));
 const PrintingQueue = React.lazy(() => import("./pages/printing"));
 const SystemMonitor = React.lazy(() => import("./pages/system-monitor"));
+const AuditLogsPage = React.lazy(() => import("./pages/audit-logs"));
 const RolesPage = React.lazy(() => import("./pages/roles"));
 const StaffPage = React.lazy(() => import("./pages/staff"));
 const TasksPage = React.lazy(() => import("./pages/tasks"));
@@ -150,6 +151,7 @@ export const App: React.FC = () => {
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/printing" element={<PrintingQueue />} />
                   <Route path="/system-monitor" element={<SystemMonitor />} />
+                  <Route path="/audit-logs" element={<AuditLogsPage />} />
                   <Route path="/roles" element={<RolesPage />} />
                   <Route path="/staff" element={<StaffPage />} />
                   <Route path="/locations" element={<LocationsPage />} />

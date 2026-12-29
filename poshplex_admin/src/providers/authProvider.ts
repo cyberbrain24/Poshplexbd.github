@@ -188,6 +188,7 @@ export const accessControlProvider = {
       order_analytics: "orders",
       promo_codes: "marketing",
       settings: "core",
+      audit_logs: "core",
       locations: "orders",
       staff: "core",
       roles: "core",

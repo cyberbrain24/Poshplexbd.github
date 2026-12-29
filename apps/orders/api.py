@@ -1083,10 +1083,10 @@ def list_orders(
 
     total_count = qs.count()
 
-    # Pagination slicing (Urgent orders prioritized at top)
+    # Pagination slicing (strictly sorted by date & time, newest first; urgent-first sorting is reserved for Fulfillment Queue)
     start = (page - 1) * limit
     end = start + limit
-    paginated_qs = qs.order_by('-is_urgent', '-created_at')[start:end]
+    paginated_qs = qs.order_by('-created_at')[start:end]
 
     # Bulk fetch images and attributes for SKUs
     all_skus = set()
@@ -1955,6 +1955,14 @@ def remove_shipment_endpoint(request, order_id: int):
     enforce_permission(request, "orders", "edit_orders")
     try:
         order = Order.objects.get(id=order_id)
+        old_shipment = {
+            "order_number": getattr(order, "order_number", str(order.id)),
+            "tracking_number": order.tracking_number,
+            "courier_consignment_id": order.courier_consignment_id,
+            "courier_name": order.courier_name,
+            "courier_status": order.courier_status,
+            "previous_status": order.status,
+        }
         order.tracking_number = None
         order.courier_consignment_id = None
         order.courier_name = None
@@ -1966,6 +1974,15 @@ def remove_shipment_endpoint(request, order_id: int):
             status='placed',
             admin_username=request.auth.username,
             notes="Courier consignment deleted locally. Reverted to Placed status."
+        )
+        from apps.core.audit import log_manual_deletion
+        log_manual_deletion(
+            model_name="OrderShipment",
+            model_id=order.id,
+            label=f"Shipment removed from order #{old_shipment['order_number']}",
+            old_values=old_shipment,
+            user=request.auth,
+            request=request,
         )
         return compile_order_response(order)
     except Exception as e:

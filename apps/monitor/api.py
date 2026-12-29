@@ -186,7 +186,17 @@ def clear_error_logs(request):
         if not redis_client:
             return {"success": False, "message": "Redis not available"}
             
+        cleared_count = redis_client.llen("poshplex_error_logs")
         redis_client.delete("poshplex_error_logs")
+        from apps.core.audit import log_manual_deletion
+        log_manual_deletion(
+            model_name="SystemErrorLogs",
+            model_id="poshplex_error_logs",
+            label=f"Cleared {cleared_count} Redis error logs",
+            old_values={"redis_key": "poshplex_error_logs", "cleared_count": cleared_count},
+            user=request.auth,
+            request=request,
+        )
         return {"success": True, "message": "Logs cleared"}
     except Exception as e:
         return {"success": False, "message": str(e)}

@@ -50,6 +50,7 @@ export const RolesPage: React.FC = () => {
     { key: "roles", category: "System Administration", label: "Roles & Permissions", description: "Role matrix definitions, staff privilege assignment, and access control" },
     { key: "integrations", category: "System Administration", label: "Integration Setup", description: "Courier APIs (Steadfast, Pathao), SMS gateways, payment gateways, and webhooks" },
     { key: "system_monitor", category: "System Administration", label: "System Monitor", description: "Server CPU/RAM/Disk stats, container statuses, and unified error logs" },
+    { key: "audit_logs", category: "System Administration", label: "Deletion & Audit Logs", description: "View deletion history and audit trail records (file export is Super Admin only)" },
     { key: "core", category: "System Administration", label: "Core System Admin", description: "Superuser fallback and fundamental administrative privileges" },
   ];
 
@@ -83,7 +84,7 @@ export const RolesPage: React.FC = () => {
           const parentKey = 
             ["abandoned_checkouts", "printing", "fulfillment", "order_analytics", "locations"].includes(m.key) ? "orders" :
             ["promo_codes"].includes(m.key) ? "marketing" :
-            ["settings", "staff", "roles", "integrations", "system_monitor"].includes(m.key) ? "core" : null;
+            ["settings", "audit_logs", "staff", "roles", "integrations", "system_monitor"].includes(m.key) ? "core" : null;
           
           if (parentKey && initialPerms[parentKey]) {
             initialPerms[m.key] = { ...initialPerms[parentKey] };

@@ -6,7 +6,7 @@ import {
   CarOutlined, GiftOutlined, SoundOutlined, SettingOutlined, PrinterOutlined,
   EllipsisOutlined, PictureOutlined, DesktopOutlined, CheckSquareOutlined, GlobalOutlined, BarChartOutlined,
   RocketOutlined, ThunderboltOutlined, RobotOutlined, EyeOutlined, SkinOutlined,
-  PhoneOutlined, AimOutlined
+  PhoneOutlined, AimOutlined, FileSearchOutlined
 } from "@ant-design/icons";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useLogout, useGetIdentity } from "@refinedev/core";
@@ -66,6 +66,7 @@ export const CustomLayout: React.FC<{ children: React.ReactNode }> = ({ children
       order_analytics: "orders",
       promo_codes: "marketing",
       settings: "core",
+      audit_logs: "core",
       locations: "orders",
       staff: "core",
       roles: "core",
@@ -121,6 +122,7 @@ export const CustomLayout: React.FC<{ children: React.ReactNode }> = ({ children
         { key: "/media", icon: <FolderOpenOutlined />, label: "Media Library", module: "media" },
         { key: "/music", icon: <SoundOutlined />, label: "Music Library", module: "music" },
         { key: "/system-monitor", icon: <DesktopOutlined />, label: "System Monitor", module: "system_monitor" },
+        { key: "/audit-logs", icon: <FileSearchOutlined style={{ color: "#f43f5e" }} />, label: "Deletion & Audit Logs", module: "audit_logs" },
       ],
     },
   ];
@@ -159,7 +161,7 @@ export const CustomLayout: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isActive = (key: string) => location.pathname === key;
   const isMetaActive = location.pathname.startsWith("/marketing");
-  const isSettingsActive = ["/settings", "/locations", "/staff", "/roles", "/integrations", "/media", "/music", "/system-monitor"].includes(location.pathname);
+  const isSettingsActive = ["/settings", "/locations", "/staff", "/roles", "/integrations", "/media", "/music", "/system-monitor", "/audit-logs"].includes(location.pathname);
   const defaultOpenKeys = [
     ...(isMetaActive ? ["sub-meta-engine"] : []),
     ...(isSettingsActive ? ["sub-settings"] : []),

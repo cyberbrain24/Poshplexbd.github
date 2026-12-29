@@ -4,8 +4,9 @@ from django.http import HttpResponse, JsonResponse
 from django.conf import settings
 from django.core.cache import cache
 
-# Global thread/async-safe context variable to hold the current user
+# Global thread/async-safe context variables to hold the current user & request
 _current_user = contextvars.ContextVar('current_user', default=None)
+_current_request = contextvars.ContextVar('current_request', default=None)
 class CorsMiddleware:
     """
     Middleware to inject CORS headers for browser requests from authorized frontend
@@ -113,13 +114,19 @@ def get_current_user():
     return _current_user.get()
 
 def set_current_user(user):
-    """Explicitly set the current user in context (useful for tests or non-HTTP scripts)."""
+    """Explicitly set the current user in context (useful for JWT auth, tests, or scripts)."""
     return _current_user.set(user)
+
+def get_current_request():
+    """Retrieve the current HTTP request from context."""
+    return _current_request.get()
 
 class AuditMiddleware:
     """
-    Middleware to capture the current authenticated user from the HTTP request
-    and set it in thread-local context variables for audit logging.
+    Middleware to capture the current HTTP request and authenticated user
+    and set them in context variables for audit and deletion logging.
+    Django Ninja JWT authentication also updates ``_current_user`` inside
+    ``BearerAuth.authenticate`` so API deletions record the exact staff actor.
     """
     def __init__(self, get_response):
         self.get_response = get_response
@@ -127,14 +134,16 @@ class AuditMiddleware:
     def __call__(self, request):
         user = getattr(request, 'user', None)
         if user and user.is_authenticated:
-            token = _current_user.set(user)
+            user_token = _current_user.set(user)
         else:
-            token = _current_user.set(None)
+            user_token = _current_user.set(None)
+        req_token = _current_request.set(request)
             
         try:
             response = self.get_response(request)
         finally:
             # Safely reset context to prevent leaks between requests
-            _current_user.reset(token)
+            _current_user.reset(user_token)
+            _current_request.reset(req_token)
             
         return response

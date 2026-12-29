@@ -38,6 +38,7 @@ class User(AbstractUser):
             "order_analytics": "orders",
             "promo_codes": "marketing",
             "settings": "core",
+            "audit_logs": "core",
             "staff": "core",
             "roles": "core",
             "integrations": "core",

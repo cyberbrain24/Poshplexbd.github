@@ -76,6 +76,9 @@ class BearerAuth(HttpBearer):
             if payload.get('type') != 'access':
                 return None
             user = User.objects.get(id=payload['user_id'])
+            # Populate AuditMiddleware context so downstream pre_delete signals know the JWT actor
+            from apps.core.middleware import set_current_user
+            set_current_user(user)
             return user
         except (jwt.ExpiredSignatureError, jwt.InvalidTokenError, User.DoesNotExist):
             return None
@@ -853,6 +856,17 @@ def delete_setting_asset(
             exclude_field=field,
         )
 
+    # Record explicit deletion log because clearing a JSON field bypasses model pre_delete signals
+    from apps.core.audit import log_manual_deletion
+    log_manual_deletion(
+        model_name="SiteSettingAsset",
+        model_id=f"{setting_key}.{field}",
+        label=f"{setting_key}.{field}",
+        old_values={"setting_key": setting_key, "field": field, "old_url": old_url, "deleted_old_file": deleted_old},
+        user=request.auth,
+        request=request,
+    )
+
     return {
         "success": True,
         "field": field,
@@ -913,27 +927,227 @@ def save_setting(request, data: SiteSettingInputSchema):
     )
     return setting
 
+def _filter_audit_logs(
+    action: Optional[str] = None,
+    model_name: Optional[str] = None,
+    search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+):
+    """Build a filtered AuditLog queryset for listing and Super Admin export."""
+    qs = AuditLog.objects.select_related('user').all()
+    if action and action.upper() in ('CREATE', 'UPDATE', 'DELETE'):
+        qs = qs.filter(action=action.upper())
+    if model_name and model_name.strip():
+        qs = qs.filter(model_name__iexact=model_name.strip())
+    if search and search.strip():
+        term = search.strip()
+        qs = qs.filter(
+            Q(model_name__icontains=term)
+            | Q(model_id__icontains=term)
+            | Q(user__username__icontains=term)
+            | Q(old_values__icontains=term)
+        )
+    if date_from and date_from.strip():
+        qs = qs.filter(timestamp__date__gte=date_from.strip())
+    if date_to and date_to.strip():
+        qs = qs.filter(timestamp__date__lte=date_to.strip())
+    return qs
+
+
+def _serialize_audit_log(log: AuditLog) -> Dict[str, Any]:
+    return {
+        "id": log.id,
+        "user": {
+            "id": log.user.id,
+            "username": log.user.username,
+            "email": log.user.email,
+            "role": log.user.role,
+        } if log.user else None,
+        "action": log.action,
+        "model_name": log.model_name,
+        "model_id": log.model_id,
+        "old_values": log.old_values or {},
+        "new_values": log.new_values or {},
+        "timestamp": log.timestamp.isoformat(),
+    }
+
+
+@router.get("/audit-logs/models", auth=BearerAuth())
+def get_audit_log_models(request):
+    """List distinct model names present in AuditLog for filter dropdowns."""
+    enforce_permission(request, "audit_logs", "view")
+    models = (
+        AuditLog.objects.values_list("model_name", flat=True)
+        .distinct()
+        .order_by("model_name")
+    )
+    return list(models)
+
+
+@router.get("/audit-logs/export", auth=BearerAuth())
+def export_audit_logs(
+    request,
+    format: str = "csv",
+    action: Optional[str] = "DELETE",
+    model_name: Optional[str] = None,
+    search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+):
+    """
+    Export audit/deletion logs as a downloadable file (.csv, .json, or .log).
+    Strictly restricted to Super Admin accounts.
+    """
+    enforce_superuser(request)
+    import csv
+    import io
+    import json as json_lib
+    from django.utils import timezone
+
+    qs = _filter_audit_logs(
+        action=action,
+        model_name=model_name,
+        search=search,
+        date_from=date_from,
+        date_to=date_to,
+    )[:10000]  # Safety cap to prevent memory spikes on VPS
+
+    fmt = (format or "csv").lower().strip()
+    stamp = timezone.now().strftime("%Y%m%d_%H%M%S")
+
+    if fmt == "json":
+        payload = [_serialize_audit_log(log) for log in qs]
+        resp = HttpResponse(
+            json_lib.dumps(payload, indent=2, ensure_ascii=False),
+            content_type="application/json; charset=utf-8",
+        )
+        resp["Content-Disposition"] = f'attachment; filename="poshplex_audit_logs_{stamp}.json"'
+        return resp
+
+    if fmt == "log":
+        lines = []
+        for log in qs:
+            old_vals = log.old_values if isinstance(log.old_values, dict) else {}
+            meta = old_vals.get("_meta", {}) if isinstance(old_vals.get("_meta"), dict) else {}
+            actor = log.user.username if log.user else (meta.get("deleted_by_username") or "System")
+            ip = meta.get("ip_address", "")
+            path = meta.get("request_path", "")
+            label = meta.get("label", "")
+            entry = {
+                "id": log.id,
+                "timestamp": log.timestamp.isoformat(),
+                "action": log.action,
+                "model_name": log.model_name,
+                "model_id": log.model_id,
+                "user": actor,
+                "ip_address": ip,
+                "request_path": path,
+                "label": label,
+                "old_values": old_vals,
+            }
+            lines.append(json_lib.dumps(entry, ensure_ascii=False))
+        resp = HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="poshplex_deletions_{stamp}.log"'
+        return resp
+
+    # Default: CSV export
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["ID", "Timestamp", "Action", "Model", "Record ID", "Label", "User", "IP Address", "Request Path", "Old Values (JSON)"])
+    for log in qs:
+        old_vals = log.old_values if isinstance(log.old_values, dict) else {}
+        meta = old_vals.get("_meta", {}) if isinstance(old_vals.get("_meta"), dict) else {}
+        actor = log.user.username if log.user else (meta.get("deleted_by_username") or "System")
+        writer.writerow([
+            log.id,
+            log.timestamp.isoformat(),
+            log.action,
+            log.model_name,
+            log.model_id,
+            meta.get("label", ""),
+            actor,
+            meta.get("ip_address", ""),
+            meta.get("request_path", ""),
+            json_lib.dumps(old_vals, ensure_ascii=False),
+        ])
+    resp = HttpResponse(output.getvalue(), content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="poshplex_audit_logs_{stamp}.csv"'
+    return resp
+
+
+@router.get("/audit-logs/paginated", auth=BearerAuth())
+def get_audit_logs_paginated(
+    request,
+    page: int = 1,
+    limit: int = 25,
+    action: Optional[str] = "DELETE",
+    model_name: Optional[str] = None,
+    search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+):
+    """Retrieve paginated audit & deletion logs with summary KPI counts."""
+    enforce_permission(request, "audit_logs", "view")
+    from django.utils import timezone
+
+    safe_page = max(1, page)
+    safe_limit = min(max(1, limit), 200)
+    qs = _filter_audit_logs(
+        action=action,
+        model_name=model_name,
+        search=search,
+        date_from=date_from,
+        date_to=date_to,
+    )
+    total = qs.count()
+    start = (safe_page - 1) * safe_limit
+    end = start + safe_limit
+    items = [_serialize_audit_log(log) for log in qs[start:end]]
+
+    today = timezone.localdate()
+    deletes_qs = AuditLog.objects.filter(action="DELETE")
+    stats = {
+        "total_deletes": deletes_qs.count(),
+        "deletes_today": deletes_qs.filter(timestamp__date=today).count(),
+        "unique_users": deletes_qs.exclude(user__isnull=True).values("user_id").distinct().count(),
+        "unique_models": deletes_qs.values("model_name").distinct().count(),
+    }
+
+    return {
+        "items": items,
+        "total": total,
+        "page": safe_page,
+        "limit": safe_limit,
+        "stats": stats,
+    }
+
+
 @router.get("/audit-logs", response=List[AuditLogSchema], auth=BearerAuth())
-def get_audit_logs(request, page: int = 1, limit: int = 50):
-    """Retrieve audit logs with pagination (Requires admin permission)."""
-    enforce_permission(request, "admin", "view_audit")
-    start = (page - 1) * limit
-    end = start + limit
-    logs = AuditLog.objects.select_related('user').all()[start:end]
-    # format timestamp to string
-    res = []
-    for log in logs:
-        res.append({
-            "id": log.id,
-            "user": log.user,
-            "action": log.action,
-            "model_name": log.model_name,
-            "model_id": log.model_id,
-            "old_values": log.old_values,
-            "new_values": log.new_values,
-            "timestamp": log.timestamp.isoformat()
-        })
-    return res
+def get_audit_logs(
+    request,
+    page: int = 1,
+    limit: int = 50,
+    action: Optional[str] = None,
+    model_name: Optional[str] = None,
+    search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+):
+    """Retrieve audit logs with pagination and optional filters."""
+    enforce_permission(request, "audit_logs", "view")
+    safe_page = max(1, page)
+    safe_limit = min(max(1, limit), 200)
+    start = (safe_page - 1) * safe_limit
+    end = start + safe_limit
+    logs = _filter_audit_logs(
+        action=action,
+        model_name=model_name,
+        search=search,
+        date_from=date_from,
+        date_to=date_to,
+    )[start:end]
+    return [_serialize_audit_log(log) for log in logs]
 
 @router.get("/media", response=List[UnifiedMediaSchema], auth=BearerAuth())
 def list_media(request):

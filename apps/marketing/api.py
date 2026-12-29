@@ -1529,6 +1529,15 @@ def clear_agent_logs(request):
     """Deletes all Agent Action and Decision audit trail logs."""
     enforce_permission(request, "marketing", "edit")
     deleted_count, _ = AgentActionLog.objects.all().delete()
+    from apps.core.audit import log_manual_deletion
+    log_manual_deletion(
+        model_name="AgentActionLog",
+        model_id="BULK_CLEAR",
+        label=f"Cleared {deleted_count} agent action logs",
+        old_values={"deleted_count": deleted_count},
+        user=request.auth,
+        request=request,
+    )
     return {
         "success": True,
         "deleted_count": deleted_count,
