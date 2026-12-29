@@ -8,6 +8,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction, IntegrityError
 from django.db.models import Q
+from django.utils.text import slugify
 from ninja import Router, Schema, File, Form
 from ninja.files import UploadedFile
 from ninja.errors import HttpError
@@ -1099,7 +1100,7 @@ def list_care_templates(request):
 
 class CategoryInputSchema(Schema):
     name: str
-    slug: str
+    slug: Optional[str] = ""
     parent_id: Optional[int] = None
     is_active: Optional[bool] = True
     listing_order: int = 0
