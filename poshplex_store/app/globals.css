@@ -1242,24 +1242,6 @@ input:focus, select:focus, textarea:focus {
   }
 }
 
-@keyframes poshPrismSweep {
-  0% { transform: translateX(-135%) skewX(-22deg); opacity: 0; }
-  18% { opacity: 0.9; }
-  52% { transform: translateX(155%) skewX(-22deg); opacity: 0; }
-  100% { transform: translateX(155%) skewX(-22deg); opacity: 0; }
-}
-
-@keyframes poshSubBorderGlow {
-  0%, 100% {
-    border-color: color-mix(in srgb, var(--hl-color, #e11d48) 35%, #e5e5e5);
-    box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--hl-color, #e11d48) 28%, transparent);
-  }
-  50% {
-    border-color: color-mix(in srgb, var(--hl-color, #e11d48) 85%, #ffffff);
-    box-shadow: 0 4px 16px -3px color-mix(in srgb, var(--hl-color, #e11d48) 45%, transparent);
-  }
-}
-
 @keyframes poshProductAura {
   0%, 100% {
     box-shadow:
@@ -1435,43 +1417,72 @@ input:focus, select:focus, textarea:focus {
   overflow: hidden;
 }
 
-/* --- 2A. Subcategory in Desktop Megamenu (Prism Shimmer — distinct from Parent Halo!) --- */
+@keyframes poshLaserEdge {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes poshSubBorderGlow {
+  0%, 100% {
+    border-color: color-mix(in srgb, var(--hl-color, #e11d48) 72%, #111116);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--hl-color, #e11d48) 32%, transparent),
+      0 4px 14px -2px color-mix(in srgb, var(--hl-color, #e11d48) 52%, transparent);
+  }
+  50% {
+    border-color: var(--hl-color, #e11d48);
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--hl-color, #e11d48) 58%, transparent),
+      0 6px 22px 0 color-mix(in srgb, var(--hl-color, #e11d48) 82%, transparent);
+  }
+}
+
+/* --- 2A. Subcategory in Desktop Megamenu ("Laser Frame" — zero fog on photo, distinct from Parent Halo!) --- */
 .subcat-glow-child {
   position: relative;
   border-radius: 10px;
   padding: 6px;
   background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--hl-color, #e11d48) 9%, #ffffff),
+    180deg,
+    color-mix(in srgb, var(--hl-color, #e11d48) 12%, #ffffff),
     #ffffff
   );
-  transition: transform 0.25s ease;
+  box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--hl-color, #e11d48) 45%, transparent);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .subcat-glow-child:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
+  box-shadow: 0 10px 24px -4px color-mix(in srgb, var(--hl-color, #e11d48) 65%, transparent);
 }
 
 .subcat-glow-child-thumb {
   position: relative;
   border-radius: 8px !important;
   overflow: hidden !important;
-  border: 1.5px solid color-mix(in srgb, var(--hl-color, #e11d48) 55%, #ffffff) !important;
-  animation: poshSubBorderGlow 3.2s ease-in-out infinite;
+  border: 2px solid var(--hl-color, #e11d48) !important;
+  animation: poshSubBorderGlow 1.8s ease-in-out infinite;
 }
 
+/* Thin laser scan bar strictly along top edge — keeps the photo 100% crisp and clear */
 .subcat-glow-child-thumb::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
   background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.55) 48%,
-    color-mix(in srgb, var(--hl-color, #e11d48) 32%, rgba(255, 255, 255, 0.35)) 55%,
-    transparent 80%
+    90deg,
+    transparent 0%,
+    var(--hl-color, #e11d48) 35%,
+    #ffffff 50%,
+    var(--hl-color, #e11d48) 65%,
+    transparent 100%
   );
-  animation: poshPrismSweep 3.8s ease-in-out infinite;
+  background-size: 200% 100%;
+  animation: poshLaserEdge 1.6s linear infinite;
+  box-shadow: 0 0 10px var(--hl-color, #e11d48);
   pointer-events: none;
   z-index: 2;
 }
@@ -1481,61 +1492,86 @@ input:focus, select:focus, textarea:focus {
   bottom: 6px;
   left: 6px;
   z-index: 3;
-  padding: 2px 7px;
+  padding: 2.5px 8px;
   border-radius: 3px;
   font-size: 8px;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: 0.9px;
   text-transform: uppercase;
-  color: var(--hl-color, #e11d48);
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid color-mix(in srgb, var(--hl-color, #e11d48) 45%, transparent);
-  backdrop-filter: blur(4px);
+  color: #ffffff;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--hl-color, #e11d48) 92%, #111),
+    #111116
+  );
+  border-left: 2px solid var(--hl-color, #e11d48);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.35),
+    0 0 10px color-mix(in srgb, var(--hl-color, #e11d48) 55%, transparent);
   pointer-events: none;
 }
 
-/* --- 2B. Subcategory in Mobile Drawer (Corner Pulse + Soft Glass Sweep) --- */
+/* --- 2B. Subcategory in Mobile Drawer ("Laser Edge" — crystal-clear thumbnail, fast pulsing rim) --- */
 .mob-subcat-glow-child .mobile-subcategory-thumb {
   position: relative;
-  border: 1.5px solid color-mix(in srgb, var(--hl-color, #e11d48) 60%, #ffffff) !important;
-  animation: poshSubBorderGlow 3.4s ease-in-out infinite;
+  border: 2px solid var(--hl-color, #e11d48) !important;
+  animation: poshSubBorderGlow 1.8s ease-in-out infinite;
   overflow: hidden !important;
 }
 
 .mob-subcat-glow-child .mobile-subcategory-thumb::after {
   content: "";
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
   background: linear-gradient(
-    115deg,
-    transparent 25%,
-    rgba(255, 255, 255, 0.55) 50%,
-    transparent 75%
+    90deg,
+    transparent 0%,
+    var(--hl-color, #e11d48) 35%,
+    #ffffff 50%,
+    var(--hl-color, #e11d48) 65%,
+    transparent 100%
   );
-  animation: poshPrismSweep 4.2s ease-in-out infinite;
+  background-size: 200% 100%;
+  animation: poshLaserEdge 1.6s linear infinite;
+  box-shadow: 0 0 8px var(--hl-color, #e11d48);
   pointer-events: none;
   z-index: 2;
 }
 
 .mob-subcat-glow-child .mobile-subcategory-label {
-  color: color-mix(in srgb, var(--hl-color, #e11d48) 82%, #111) !important;
+  color: color-mix(in srgb, var(--hl-color, #e11d48) 88%, #111) !important;
   font-weight: 800 !important;
 }
 
-/* --- 2C. Subcategory Pill inside Category page --- */
+/* --- 2C. Subcategory Pill inside Category page (clear photo, glowing colored ring) --- */
 .subpill-glow-child {
   position: relative;
   overflow: hidden;
-  border-color: color-mix(in srgb, var(--hl-color, #e11d48) 60%, #ddd) !important;
-  box-shadow: 0 3px 12px -4px color-mix(in srgb, var(--hl-color, #e11d48) 45%, transparent) !important;
+  border: 2px solid var(--hl-color, #e11d48) !important;
+  animation: poshSubBorderGlow 1.8s ease-in-out infinite !important;
 }
 
 .subpill-glow-child::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.5) 50%, transparent 75%);
-  animation: poshPrismSweep 4s ease-in-out infinite;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--hl-color, #e11d48) 35%,
+    #ffffff 50%,
+    var(--hl-color, #e11d48) 65%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: poshLaserEdge 1.6s linear infinite;
+  box-shadow: 0 0 8px var(--hl-color, #e11d48);
   pointer-events: none;
 }
 
