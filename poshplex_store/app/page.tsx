@@ -174,7 +174,7 @@ export default async function Home() {
               }}
             >
               <div className="category-card-inner" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                <div className={isHighlighted ? "cat-glow-parent-frame" : ""} style={{ width: isHighlighted ? undefined : "auto", position: "relative" }}>
+                <div className={`category-image-outer ${isHighlighted ? "cat-glow-parent-frame" : ""}`}>
                   <div
                     className="category-image-wrapper"
                     style={{
@@ -222,6 +222,10 @@ export default async function Home() {
             justify-content: center;
             gap: 20px;
           }
+          .category-image-outer {
+            position: relative;
+            width: auto;
+          }
           .category-image-wrapper {
             width: 160px;
             height: 160px;
@@ -243,6 +247,11 @@ export default async function Home() {
             }
             .category-card-inner {
               gap: 5px !important;
+            }
+            .category-image-outer {
+              width: 100% !important;
+              min-width: 0;
+              box-sizing: border-box;
             }
             .category-image-wrapper {
               width: 100%;
