@@ -28,6 +28,11 @@ class Order(AuditedModelMixin):
         ('partially_refunded', 'Partially Refunded'),
         ('failed', 'Failed'),
     )
+
+    ORDER_SOURCE_CHOICES = (
+        ('web', 'Web Order'),
+        ('manual', 'Manual Order'),
+    )
     
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orders')
     order_number = models.CharField(max_length=50, unique=True, blank=True, null=True)
@@ -41,6 +46,7 @@ class Order(AuditedModelMixin):
     
     status = models.CharField(max_length=30, choices=ORDER_STATUS_CHOICES, default='placed')
     payment_status = models.CharField(max_length=30, choices=PAYMENT_STATUS_CHOICES, default='unpaid')
+    order_source = models.CharField(max_length=20, choices=ORDER_SOURCE_CHOICES, default='web', db_index=True)
     
     # Recipient details
     shipping_name = models.CharField(max_length=255, blank=True, null=True)

@@ -496,6 +496,15 @@ export const Fulfillment: React.FC = () => {
                 <Col xs={24} md={10} lg={12} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: 16 }}>{order.order_number || `#${order.id}`}</strong>
+                    {order.order_source === "manual" ? (
+                      <Tag color="purple" style={{ borderRadius: 4, fontWeight: 700, fontSize: 11, padding: '1px 8px', margin: 0 }}>
+                        MANUAL ORDER
+                      </Tag>
+                    ) : (
+                      <Tag color="blue" style={{ borderRadius: 4, fontWeight: 700, fontSize: 11, padding: '1px 8px', margin: 0 }}>
+                        WEB ORDER
+                      </Tag>
+                    )}
                     {order.is_urgent && (
                       <Tag color="#ff4d4f" style={{ borderRadius: 4, fontWeight: 800, fontSize: 12, padding: '2px 8px', border: '1px solid #ff4d4f' }}>
                         ⚡ URGENT PARCEL

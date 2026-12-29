@@ -132,6 +132,7 @@ class OrderResponseSchema(Schema):
     tax_amount: Decimal
     status: str
     payment_status: str
+    order_source: str = "web"
     
     shipping_name: Optional[str]
     shipping_phone: Optional[str]
@@ -323,6 +324,7 @@ def compile_order_response(order: Order, sku_to_details: dict = None) -> dict:
         "tax_amount": order.tax_amount,
         "status": order.status,
         "payment_status": order.payment_status,
+        "order_source": getattr(order, 'order_source', 'web') or 'web',
         "shipping_name": order.shipping_name,
         "shipping_phone": order.shipping_phone,
         "shipping_address": order.shipping_address,
@@ -1400,7 +1402,8 @@ def post_order_endpoint(request, data: OrderCreateInputSchema):
                 discount_amount=data.discount_amount,
                 shipping_cost=data.shipping_cost,
                 customer_notes=data.customer_notes,
-                internal_notes=data.internal_notes
+                internal_notes=data.internal_notes,
+                order_source='manual'
             )
 
             # Apply explicit initial status when provided by admin (e.g. 'review', 'pending')
@@ -1546,7 +1549,8 @@ def customer_checkout_endpoint(request, data: OrderCreateInputSchema):
                 discount_amount=final_discount_amount,
                 shipping_cost=final_shipping_cost,
                 customer_notes=data.customer_notes,
-                internal_notes=data.internal_notes
+                internal_notes=data.internal_notes,
+                order_source='web'
             )
             
             # Save promo usage history
@@ -2784,7 +2788,8 @@ def convert_abandoned_to_order(request, abandoned_id: int):
             discount_amount=Decimal('0.00'),
             shipping_cost=shipping_cost,
             customer_notes="Converted from Abandoned Checkout by Tele-sales",
-            internal_notes="[Abandoned Drop Recovered] " + (f"Notes: {record.call_notes}" if record.call_notes else "")
+            internal_notes="[Abandoned Drop Recovered] " + (f"Notes: {record.call_notes}" if record.call_notes else ""),
+            order_source='web'
         )
 
         record.status = "converted"

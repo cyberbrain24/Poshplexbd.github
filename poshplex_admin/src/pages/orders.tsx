@@ -879,8 +879,17 @@ export const Orders: React.FC = () => {
       dataIndex: "order_number",
       key: "order_number",
       render: (text: string, rec: any) => (
-        <Space size={6}>
+        <Space size={6} wrap>
           <a onClick={() => handleOpenDrawerWithDraft(rec)}>{text || `#${rec.id}`}</a>
+          {rec.order_source === "manual" ? (
+            <Tag color="purple" style={{ fontSize: 10, fontWeight: 700, padding: "0 5px", lineHeight: "16px", borderRadius: 3 }}>
+              MANUAL ORDER
+            </Tag>
+          ) : (
+            <Tag color="blue" style={{ fontSize: 10, fontWeight: 700, padding: "0 5px", lineHeight: "16px", borderRadius: 3 }}>
+              WEB ORDER
+            </Tag>
+          )}
           {rec.is_urgent && (
             <Tag color="#ff4d4f" style={{ fontSize: 10, fontWeight: 800, padding: "0 4px", lineHeight: "16px", borderRadius: 3 }}>
               ⚡ URGENT
@@ -1178,8 +1187,17 @@ export const Orders: React.FC = () => {
                   <div className="posh-order-card-primary">
                     {/* PO & Date */}
                     <div className="posh-order-card-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, marginBottom: 4 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <strong>{order.order_number || `#${order.id}`}</strong>
+                        {order.order_source === "manual" ? (
+                          <Tag color="purple" style={{ margin: 0, padding: "0 5px", fontSize: 10, lineHeight: "16px", fontWeight: 700, borderRadius: 3 }}>
+                            MANUAL ORDER
+                          </Tag>
+                        ) : (
+                          <Tag color="blue" style={{ margin: 0, padding: "0 5px", fontSize: 10, lineHeight: "16px", fontWeight: 700, borderRadius: 3 }}>
+                            WEB ORDER
+                          </Tag>
+                        )}
                         {order.is_urgent && (
                           <Tag color="#ff4d4f" style={{ margin: 0, padding: "0 5px", fontSize: 10, lineHeight: "16px", fontWeight: 800, borderRadius: 3 }}>
                             ⚡ URGENT
@@ -1418,7 +1436,20 @@ export const Orders: React.FC = () => {
           !isAddingProduct
             ? drawerMode === "create"
               ? "Create New Order"
-              : `Order Details: ${selectedOrder?.order_number || "#" + selectedOrder?.id}`
+              : (
+                <Space size={8}>
+                  <span>{`Order Details: ${selectedOrder?.order_number || "#" + selectedOrder?.id}`}</span>
+                  {selectedOrder?.order_source === "manual" ? (
+                    <Tag color="purple" style={{ margin: 0, fontWeight: 700, fontSize: 11 }}>
+                      MANUAL ORDER
+                    </Tag>
+                  ) : (
+                    <Tag color="blue" style={{ margin: 0, fontWeight: 700, fontSize: 11 }}>
+                      WEB ORDER
+                    </Tag>
+                  )}
+                </Space>
+              )
             : null
         }
         width={isAddingProduct ? "100vw" : "min(750px, 96vw)"}

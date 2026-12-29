@@ -54,7 +54,8 @@ def create_order(
     discount_amount: Decimal = Decimal('0.00'),
     shipping_cost: Decimal = Decimal('0.00'),
     customer_notes: str = "",
-    internal_notes: str = ""
+    internal_notes: str = "",
+    order_source: str = "web"
 ) -> Order:
     """
     Creates an order, resolves pricing via Catalog interfaces, and saves line items.
@@ -79,6 +80,7 @@ def create_order(
         shipping_cost=shipping_cost,
         customer_notes=customer_notes,
         internal_notes=internal_notes,
+        order_source=order_source if order_source in ('web', 'manual') else 'web',
         status='placed',
         payment_status='unpaid'
     )

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 
 const ProductReviews = dynamic(() => import('./ProductReviews'), { loading: () => <p style={{fontSize: 13, textAlign: 'center', padding: '20px 0', color: '#888'}}>Loading reviews...</p>, ssr: false });
 import Link from "next/link";
-import { Heart, Star, ChevronDown, ChevronUp, Minus, Plus, Camera, X, Send, ChevronLeft, ChevronRight, Ruler, Sparkles } from "lucide-react";
+import { Heart, Star, ChevronDown, ChevronUp, Minus, Plus, Camera, X, Send, ChevronLeft, ChevronRight, Ruler, Sparkles, Play } from "lucide-react";
 import { toast } from 'react-hot-toast';
 import { fetchWithAuth } from "../../utils/fetchWithAuth";
 import { useCart } from "../../../context/CartContext";
@@ -352,6 +352,8 @@ export default function ProductDetailClient({
       key: string;
       type: "youtube" | "direct";
       src: string;
+      popupSrc: string;
+      thumbnailUrl: string;
       watchUrl: string;
       isShort: boolean;
     }> = [];
@@ -382,18 +384,26 @@ export default function ProductDetailClient({
           }
           if (!videoId) continue;
 
-          const params = new URLSearchParams({ rel: "0" });
-          if (product.video_autoplay) {
+          const params = new URLSearchParams({ rel: "0", enablejsapi: "1" });
+          // Only autoplay the first video so multiple embeds never play simultaneously on load
+          if (product.video_autoplay && parsed.length === 0) {
             params.set("autoplay", "1");
             if (product.video_mute !== false) params.set("mute", "1");
           } else if (product.video_mute) {
             params.set("mute", "1");
           }
 
+          const popupParams = new URLSearchParams({ rel: "0", autoplay: "1", enablejsapi: "1" });
+          if (product.video_mute) {
+            popupParams.set("mute", "1");
+          }
+
           parsed.push({
             key: `yt-${videoId}-${parsed.length}`,
             type: "youtube",
             src: `https://www.youtube.com/embed/${videoId}?${params.toString()}`,
+            popupSrc: `https://www.youtube.com/embed/${videoId}?${popupParams.toString()}`,
+            thumbnailUrl: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
             watchUrl: normalized,
             isShort,
           });
@@ -402,6 +412,8 @@ export default function ProductDetailClient({
             key: `vid-${parsed.length}`,
             type: "direct",
             src: normalized,
+            popupSrc: normalized,
+            thumbnailUrl: "",
             watchUrl: normalized,
             isShort: false,
           });
@@ -413,6 +425,87 @@ export default function ProductDetailClient({
     return parsed;
   }, [product.video_urls, product.youtube_video_url, product.video_autoplay, product.video_mute]);
   const allVideosAreShorts = productVideos.length > 0 && productVideos.every(v => v.isShort);
+
+  /* ── Video popup lightbox state (dark blurred backdrop + close button, guarantees single video playing) ── */
+  const [activePopupVideo, setActivePopupVideo] = useState<(typeof productVideos)[number] | null>(null);
+
+  useEffect(() => {
+    if (!activePopupVideo) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActivePopupVideo(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [activePopupVideo]);
+
+  /* ── Single-active-video playback coordinator (YouTube iframes + HTML5 videos) ── */
+  const ytIframeRefs = React.useRef<Record<string, HTMLIFrameElement | null>>({});
+  const htmlVideoRefs = React.useRef<Record<string, HTMLVideoElement | null>>({});
+
+  const pauseOtherVideos = useCallback((activeKey: string) => {
+    Object.entries(ytIframeRefs.current).forEach(([key, iframe]) => {
+      if (key !== activeKey && iframe?.contentWindow) {
+        iframe.contentWindow.postMessage(
+          JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+          "*"
+        );
+      }
+    });
+    Object.entries(htmlVideoRefs.current).forEach(([key, videoEl]) => {
+      if (key !== activeKey && videoEl && !videoEl.paused) {
+        videoEl.pause();
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (productVideos.length < 2) return;
+
+    const handleYouTubeMessage = (event: MessageEvent) => {
+      if (
+        typeof event.origin !== "string" ||
+        (!event.origin.includes("youtube.com") && !event.origin.includes("youtube-nocookie.com"))
+      ) {
+        return;
+      }
+
+      let payload: any = event.data;
+      if (typeof payload === "string") {
+        try {
+          payload = JSON.parse(payload);
+        } catch {
+          return;
+        }
+      }
+      if (!payload || typeof payload !== "object") return;
+
+      // YouTube sends playerState=1 (PLAYING) via infoDelivery or onStateChange
+      const state =
+        payload.event === "onStateChange"
+          ? payload.info
+          : payload.event === "infoDelivery"
+          ? payload.info?.playerState
+          : undefined;
+
+      if (state !== 1) return;
+
+      // Identify which iframe triggered playback via event.source or fallback payload.id
+      const matchedEntry = Object.entries(ytIframeRefs.current).find(
+        ([key, iframe]) => (iframe?.contentWindow && iframe.contentWindow === event.source) || (payload.id && key === payload.id)
+      );
+      if (matchedEntry) {
+        pauseOtherVideos(matchedEntry[0]);
+      }
+    };
+
+    window.addEventListener("message", handleYouTubeMessage);
+    return () => window.removeEventListener("message", handleYouTubeMessage);
+  }, [productVideos.length, pauseOtherVideos]);
   const missingKeys = Object.keys(attributeGroups).filter(k => !selectedAttributes[k]);
   const placeholderText = missingKeys.length > 0
     ? `CHOOSE ${missingKeys.map(k => k.toLowerCase()).join(" & ")}`
@@ -591,8 +684,14 @@ export default function ProductDetailClient({
               </div>
               <div className="product-videos-grid">
                 {productVideos.map((vid, idx) => (
-                  <div
+                  <button
                     key={vid.key}
+                    type="button"
+                    aria-label={`Play ${product.name} video ${idx + 1}`}
+                    onClick={() => {
+                      pauseOtherVideos(vid.key);
+                      setActivePopupVideo(vid);
+                    }}
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -600,6 +699,10 @@ export default function ProductDetailClient({
                       border: "1px solid #eee",
                       borderRadius: 6,
                       overflow: "hidden",
+                      padding: 0,
+                      cursor: "pointer",
+                      textAlign: "left",
+                      width: "100%",
                     }}
                   >
                     <div
@@ -607,51 +710,54 @@ export default function ProductDetailClient({
                         position: "relative",
                         width: "100%",
                         aspectRatio: allVideosAreShorts ? "9 / 16" : "16 / 9",
-                        background: "#000",
+                        background: "#111",
+                        overflow: "hidden",
                       }}
                     >
                       {vid.type === "youtube" ? (
-                        <iframe
-                          src={vid.src}
-                          title={`${product.name} video ${idx + 1}`}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
+                        <img
+                          src={vid.thumbnailUrl}
+                          alt={`${product.name} video ${idx + 1}`}
                           loading="lazy"
-                          style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                         />
                       ) : (
                         <video
                           src={vid.src}
-                          controls
+                          muted
                           playsInline
-                          muted={!!product.video_mute}
-                          autoPlay={!!product.video_autoplay}
                           preload="metadata"
-                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", pointerEvents: "none" }}
                         />
                       )}
-                    </div>
-                    {vid.type === "youtube" && (
-                      <a
-                        href={vid.watchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <div
                         style={{
-                          fontSize: 11,
-                          color: "#333",
-                          textDecoration: "underline",
-                          padding: "6px 8px",
-                          textAlign: "center",
-                          display: "block",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
+                          position: "absolute",
+                          inset: 0,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          background: "rgba(0, 0, 0, 0.28)",
+                          transition: "background 0.2s ease",
                         }}
                       >
-                        YouTube ↗
-                      </a>
-                    )}
-                  </div>
+                        <div
+                          style={{
+                            width: 40,
+                            height: 40,
+                            borderRadius: "50%",
+                            background: "rgba(255, 255, 255, 0.92)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow: "0 4px 16px rgba(0,0,0,0.35)",
+                          }}
+                        >
+                          <Play size={18} fill="#111" color="#111" style={{ marginLeft: 2 }} />
+                        </div>
+                      </div>
+                    </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -1418,6 +1524,92 @@ export default function ProductDetailClient({
         currentProductSlug={product.slug}
         onImageClick={(url) => setLightboxUrl(url)}
       />
+
+      {/* ── Video Popup Lightbox (blurred dark background + close button) ── */}
+      {activePopupVideo && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Product video player"
+          onClick={() => setActivePopupVideo(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(0, 0, 0, 0.78)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Close video popup"
+            onClick={(e) => {
+              e.stopPropagation();
+              setActivePopupVideo(null);
+            }}
+            style={{
+              position: "absolute",
+              top: 20,
+              right: 20,
+              width: 44,
+              height: 44,
+              borderRadius: "50%",
+              border: "1px solid rgba(255,255,255,0.28)",
+              background: "rgba(20, 20, 20, 0.85)",
+              color: "#fff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              zIndex: 10000,
+              boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
+            }}
+          >
+            <X size={22} />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: activePopupVideo.isShort ? "min(420px, 92vw)" : "min(960px, 94vw)",
+              maxHeight: "84vh",
+              aspectRatio: activePopupVideo.isShort ? "9 / 16" : "16 / 9",
+              background: "#000",
+              borderRadius: 12,
+              overflow: "hidden",
+              boxShadow: "0 20px 60px rgba(0,0,0,0.65)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {activePopupVideo.type === "youtube" ? (
+              <iframe
+                key={activePopupVideo.key}
+                src={activePopupVideo.popupSrc}
+                title={`${product.name} video`}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+              />
+            ) : (
+              <video
+                key={activePopupVideo.key}
+                src={activePopupVideo.popupSrc}
+                controls
+                autoPlay
+                playsInline
+                style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+              />
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Lightbox ── */}
       {lightboxUrl && (
