@@ -90,6 +90,7 @@ def duplicate_product(product_id: int) -> Product:
         size_guide_template=orig.size_guide_template,
         care_instructions_template=orig.care_instructions_template,
         youtube_video_url=orig.youtube_video_url,
+        video_urls=list(orig.video_urls or []),
         video_autoplay=orig.video_autoplay,
         video_mute=orig.video_mute
     )

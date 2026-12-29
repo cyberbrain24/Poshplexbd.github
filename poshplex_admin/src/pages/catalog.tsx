@@ -1211,6 +1211,9 @@ export const Catalog: React.FC = () => {
       size_guide_template_id: product.size_guide_template_id,
       care_instructions_template_id: product.care_instructions_template_id,
       youtube_video_url: product.youtube_video_url,
+      video_urls: Array.isArray(product.video_urls) && product.video_urls.length > 0
+        ? product.video_urls.filter((u: any) => String(u || "").trim())
+        : (product.youtube_video_url ? [String(product.youtube_video_url).trim()] : [""]),
       video_autoplay: product.video_autoplay,
       video_mute: product.video_mute,
       image_filenames: ""
@@ -1253,7 +1256,7 @@ export const Catalog: React.FC = () => {
     setDeletedImageIds([]);
     setVariantBuilderOptions({});
     productForm.resetFields();
-    productForm.setFieldsValue({ is_active: true, is_featured: false, is_sold_out: false, product_type: "simple", purchase_price: null, image_filenames: "" });
+    productForm.setFieldsValue({ is_active: true, is_featured: false, is_sold_out: false, product_type: "simple", purchase_price: null, image_filenames: "", video_urls: [""] });
     setIsProductModalOpen(true);
   };
 
@@ -1294,10 +1297,20 @@ export const Catalog: React.FC = () => {
 
       const combinedImageUrls = Array.from(new Set([...filenames, ...manualFilenames]));
 
-      const { image_filenames, ...restValues } = values;
+      const { image_filenames, video_urls: rawVideoUrls, ...restValues } = values;
+
+      const cleanedVideoUrls: string[] = Array.from(
+        new Set(
+          (Array.isArray(rawVideoUrls) ? rawVideoUrls : [])
+            .map((u: any) => String(u || "").trim())
+            .filter(Boolean)
+        )
+      );
 
       const payload = { 
         ...restValues, 
+        video_urls: cleanedVideoUrls,
+        youtube_video_url: cleanedVideoUrls[0] || "",
         variants: cleanVariants,
         deleted_image_ids: deletedImageIds,
         image_urls: combinedImageUrls
@@ -3169,14 +3182,49 @@ export const Catalog: React.FC = () => {
                 <Input.TextArea placeholder="e.g. 1781024294094.webp, 17810242940s94.webp" rows={2} style={{ borderRadius: 0 }} />
               </Form.Item>
 
-              <Divider>Video Media</Divider>
-              <Row gutter={16}>
-                <Col span={24}>
-                  <Form.Item name="youtube_video_url" label="YouTube Video Embed Link">
-                    <Input placeholder="e.g. https://www.youtube.com/watch?v=XXXXXX" style={{ borderRadius: 0 }} />
-                  </Form.Item>
-                </Col>
-              </Row>
+              <Divider>Video Media (Multiple Video URLs)</Divider>
+              <div style={{ marginBottom: 8, fontSize: 12, color: "var(--text-muted)" }}>
+                Add one or more YouTube links (watch, Shorts, youtu.be, embed) or direct MP4/WebM URLs. Videos are displayed in a 3-column row on the product page.
+              </div>
+              <Form.List name="video_urls">
+                {(fields, { add, remove }) => (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
+                    {fields.map(({ key, name, ...restField }, index) => (
+                      <div key={key} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ minWidth: 68, fontSize: 12, fontWeight: 600, color: "var(--text-muted)" }}>
+                          Video #{index + 1}
+                        </span>
+                        <Form.Item
+                          {...restField}
+                          name={name}
+                          style={{ flex: 1, marginBottom: 0 }}
+                        >
+                          <Input
+                            placeholder="https://www.youtube.com/watch?v=... or .mp4 URL"
+                            style={{ borderRadius: 0 }}
+                          />
+                        </Form.Item>
+                        <Button
+                          danger
+                          type="text"
+                          icon={<DeleteOutlined />}
+                          onClick={() => remove(name)}
+                          aria-label={`Remove video ${index + 1}`}
+                        />
+                      </div>
+                    ))}
+                    <Button
+                      type="dashed"
+                      icon={<PlusOutlined />}
+                      onClick={() => add("")}
+                      block
+                      style={{ borderRadius: 0 }}
+                    >
+                      Add Video URL
+                    </Button>
+                  </div>
+                )}
+              </Form.List>
               <Row gutter={16}>
                 <Col span={12}>
                   <Form.Item name="video_autoplay" label="Autoplay Video" valuePropName="checked">

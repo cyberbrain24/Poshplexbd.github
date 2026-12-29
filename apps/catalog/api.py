@@ -117,6 +117,7 @@ class ProductCreateInputSchema(Schema):
     size_guide_template_id: Optional[int] = None
     care_instructions_template_id: Optional[int] = None
     youtube_video_url: Optional[str] = ""
+    video_urls: Optional[List[str]] = None
     video_autoplay: Optional[bool] = False
     video_mute: Optional[bool] = True
     variants: List[VariantInputSchema] = []
@@ -160,6 +161,7 @@ class ProductDetailResponseSchema(Schema):
     size_guide_template_id: Optional[int] = None
     care_instructions_template_id: Optional[int] = None
     youtube_video_url: Optional[str] = ""
+    video_urls: List[str] = []
     video_autoplay: bool
     video_mute: bool
     rating_average: Optional[float] = 0.0
@@ -362,6 +364,24 @@ def resolve_image_content(url_or_filename: str):
             
     return None, None, None
 
+def _normalize_video_urls(video_urls: Optional[List[str]], fallback_single: Optional[str] = ""):
+    """Clean, trim, and deduplicate ordered video URLs while syncing legacy youtube_video_url."""
+    cleaned: List[str] = []
+    seen = set()
+    if video_urls is not None:
+        raw_items = video_urls
+    elif fallback_single:
+        raw_items = [fallback_single]
+    else:
+        raw_items = []
+    for item in raw_items:
+        url = str(item or "").strip()
+        if url and url not in seen:
+            seen.add(url)
+            cleaned.append(url)
+    primary = cleaned[0][:255] if cleaned else ""
+    return cleaned, primary
+
 @router.post("/products", response=ProductDetailResponseSchema, auth=BearerAuth())
 def post_product_endpoint(request, data: ProductCreateInputSchema):
     """Create a new product with optional variants and brand relationships (Admin only)."""
@@ -378,6 +398,10 @@ def post_product_endpoint(request, data: ProductCreateInputSchema):
     try:
         print("INCOMING VARIANTS:", data.variants)
         with transaction.atomic():
+            cleaned_video_urls, primary_video_url = _normalize_video_urls(
+                getattr(data, 'video_urls', None),
+                getattr(data, 'youtube_video_url', ""),
+            )
             product = Product.objects.create(
                 name=data.name,
                 slug=slug,
@@ -394,7 +418,8 @@ def post_product_endpoint(request, data: ProductCreateInputSchema):
                 brand_id=data.brand_id,
                 size_guide_template_id=data.size_guide_template_id,
                 care_instructions_template_id=data.care_instructions_template_id,
-                youtube_video_url=data.youtube_video_url,
+                youtube_video_url=primary_video_url,
+                video_urls=cleaned_video_urls,
                 video_autoplay=data.video_autoplay,
                 video_mute=data.video_mute
             )
@@ -649,7 +674,16 @@ def update_product_endpoint(request, slug: str, data: ProductCreateInputSchema):
             product.brand_id = data.brand_id
             product.size_guide_template_id = data.size_guide_template_id
             product.care_instructions_template_id = data.care_instructions_template_id
-            product.youtube_video_url = data.youtube_video_url
+            # Sync multiple video_urls while preserving legacy youtube_video_url compatibility
+            if data.video_urls is not None:
+                cleaned_video_urls, primary_video_url = _normalize_video_urls(data.video_urls, "")
+                product.video_urls = cleaned_video_urls
+                product.youtube_video_url = primary_video_url
+            else:
+                cleaned_video_urls, primary_video_url = _normalize_video_urls(None, data.youtube_video_url)
+                product.youtube_video_url = primary_video_url
+                if primary_video_url and not product.video_urls:
+                    product.video_urls = cleaned_video_urls
             product.video_autoplay = data.video_autoplay
             product.video_mute = data.video_mute
             

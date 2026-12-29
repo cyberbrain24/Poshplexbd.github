@@ -125,6 +125,9 @@ def get_product_details(slug: str = None, product: Product = None) -> dict:
         "size_guide_template_id": product.size_guide_template_id,
         "care_instructions_template_id": product.care_instructions_template_id,
         "youtube_video_url": product.youtube_video_url or "",
+        "video_urls": [
+            str(u).strip() for u in (product.video_urls or []) if str(u).strip()
+        ] or ([product.youtube_video_url.strip()] if product.youtube_video_url and product.youtube_video_url.strip() else []),
         "video_autoplay": product.video_autoplay,
         "video_mute": product.video_mute,
         "images": images_data,

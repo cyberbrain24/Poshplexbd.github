@@ -195,6 +195,11 @@ class Product(models.Model):
     
     # Video configurations
     youtube_video_url = models.CharField(max_length=255, blank=True, null=True)
+    video_urls = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Ordered list of product video URLs (YouTube, Shorts, or direct MP4/WebM links)."
+    )
     video_autoplay = models.BooleanField(default=False)
     video_mute = models.BooleanField(default=True)
     

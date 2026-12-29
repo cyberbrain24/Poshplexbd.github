@@ -339,38 +339,80 @@ export default function ProductDetailClient({
     }
   };
 
-  /* ── YouTube video embed parser (supports watch, shorts, youtu.be, embed, live) ── */
-  const youtubeEmbed = React.useMemo(() => {
-    const raw = (product.youtube_video_url || "").trim();
-    if (!raw) return null;
-    try {
-      const normalized = raw.startsWith("http") ? raw : `https://${raw}`;
-      const u = new URL(normalized);
-      let videoId = "";
-      let isShort = false;
-      if (u.hostname.includes("youtu.be")) {
-        videoId = u.pathname.replace(/^\/+/, "").split("/")[0];
-      } else if (u.pathname.startsWith("/shorts/")) {
-        videoId = u.pathname.split("/shorts/")[1]?.split("/")[0] || "";
-        isShort = true;
-      } else if (u.pathname.startsWith("/embed/")) {
-        videoId = u.pathname.split("/embed/")[1]?.split("/")[0] || "";
-      } else if (u.pathname.startsWith("/live/")) {
-        videoId = u.pathname.split("/live/")[1]?.split("/")[0] || "";
-      } else {
-        videoId = u.searchParams.get("v") || "";
+  /* ── Product videos parser (supports multiple YouTube watch/shorts/youtu.be/embed/live & direct video URLs) ── */
+  const productVideos = React.useMemo(() => {
+    const rawList: string[] = Array.isArray(product.video_urls) && product.video_urls.length > 0
+      ? product.video_urls.map((v: any) => String(v || "").trim()).filter(Boolean)
+      : (product.youtube_video_url && String(product.youtube_video_url).trim()
+          ? [String(product.youtube_video_url).trim()]
+          : []);
+
+    const seen = new Set<string>();
+    const parsed: Array<{
+      key: string;
+      type: "youtube" | "direct";
+      src: string;
+      watchUrl: string;
+      isShort: boolean;
+    }> = [];
+
+    for (const raw of rawList) {
+      if (seen.has(raw)) continue;
+      seen.add(raw);
+      try {
+        const normalized = raw.startsWith("http") ? raw : `https://${raw}`;
+        const u = new URL(normalized);
+        const host = u.hostname.toLowerCase();
+        const pathLower = u.pathname.toLowerCase();
+
+        if (host.includes("youtube.com") || host.includes("youtu.be")) {
+          let videoId = "";
+          let isShort = false;
+          if (host.includes("youtu.be")) {
+            videoId = u.pathname.replace(/^\/+/, "").split("/")[0];
+          } else if (u.pathname.startsWith("/shorts/")) {
+            videoId = u.pathname.split("/shorts/")[1]?.split("/")[0] || "";
+            isShort = true;
+          } else if (u.pathname.startsWith("/embed/")) {
+            videoId = u.pathname.split("/embed/")[1]?.split("/")[0] || "";
+          } else if (u.pathname.startsWith("/live/")) {
+            videoId = u.pathname.split("/live/")[1]?.split("/")[0] || "";
+          } else {
+            videoId = u.searchParams.get("v") || "";
+          }
+          if (!videoId) continue;
+
+          const params = new URLSearchParams({ rel: "0" });
+          if (product.video_autoplay) {
+            params.set("autoplay", "1");
+            if (product.video_mute !== false) params.set("mute", "1");
+          } else if (product.video_mute) {
+            params.set("mute", "1");
+          }
+
+          parsed.push({
+            key: `yt-${videoId}-${parsed.length}`,
+            type: "youtube",
+            src: `https://www.youtube.com/embed/${videoId}?${params.toString()}`,
+            watchUrl: normalized,
+            isShort,
+          });
+        } else if (/\.(mp4|webm|mov|m4v|ogg)$/.test(pathLower)) {
+          parsed.push({
+            key: `vid-${parsed.length}`,
+            type: "direct",
+            src: normalized,
+            watchUrl: normalized,
+            isShort: false,
+          });
+        }
+      } catch {
+        // Ignore malformed URLs safely
       }
-      if (!videoId) return null;
-      return {
-        videoId,
-        isShort,
-        embedUrl: `https://www.youtube.com/embed/${videoId}?rel=0`,
-        watchUrl: normalized,
-      };
-    } catch {
-      return null;
     }
-  }, [product.youtube_video_url]);
+    return parsed;
+  }, [product.video_urls, product.youtube_video_url, product.video_autoplay, product.video_mute]);
+  const allVideosAreShorts = productVideos.length > 0 && productVideos.every(v => v.isShort);
   const missingKeys = Object.keys(attributeGroups).filter(k => !selectedAttributes[k]);
   const placeholderText = missingKeys.length > 0
     ? `CHOOSE ${missingKeys.map(k => k.toLowerCase()).join(" & ")}`
@@ -535,46 +577,6 @@ export default function ProductDetailClient({
                 ))}
               </div>
             </>
-          )}
-
-          {/* Product YouTube Video (when configured) */}
-          {youtubeEmbed && (
-            <div style={{ padding: "16px", background: "#fff", borderTop: "1px solid #eee" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "#111" }}>
-                  Product Video
-                </span>
-                <a
-                  href={youtubeEmbed.watchUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ fontSize: 12, color: "#555", textDecoration: "underline" }}
-                >
-                  Watch on YouTube
-                </a>
-              </div>
-              <div
-                style={{
-                  position: "relative",
-                  width: "100%",
-                  maxWidth: youtubeEmbed.isShort ? 360 : "100%",
-                  aspectRatio: youtubeEmbed.isShort ? "9 / 16" : "16 / 9",
-                  margin: youtubeEmbed.isShort ? "0 auto" : undefined,
-                  background: "#000",
-                  overflow: "hidden",
-                  borderRadius: 4,
-                }}
-              >
-                <iframe
-                  src={youtubeEmbed.embedUrl}
-                  title={`${product.name} video`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  loading="lazy"
-                  style={{ width: "100%", height: "100%", border: 0 }}
-                />
-              </div>
-            </div>
           )}
         </div>
 
@@ -1311,6 +1313,76 @@ export default function ProductDetailClient({
         </div>
       </div>
 
+      {/* ── Product Videos (3 columns per row) ── */}
+      {productVideos.length > 0 && (
+        <div className="product-videos-wrapper">
+          <h2 style={{ fontSize: 13, fontWeight: 800, textTransform: "uppercase", letterSpacing: "1.5px", color: "var(--text-muted)", borderBottom: "1px solid var(--border-glass)", paddingBottom: 16, marginBottom: 24 }}>
+            {productVideos.length === 1 ? "Product Video" : "Product Videos"}
+          </h2>
+          <div className="product-videos-grid">
+            {productVideos.map((vid, idx) => (
+              <div
+                key={vid.key}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                  background: "#fff",
+                  border: "1px solid #eee",
+                  borderRadius: 6,
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    aspectRatio: allVideosAreShorts ? "9 / 16" : "16 / 9",
+                    background: "#000",
+                  }}
+                >
+                  {vid.type === "youtube" ? (
+                    <iframe
+                      src={vid.src}
+                      title={`${product.name} video ${idx + 1}`}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      loading="lazy"
+                      style={{ width: "100%", height: "100%", border: 0, display: "block" }}
+                    />
+                  ) : (
+                    <video
+                      src={vid.src}
+                      controls
+                      playsInline
+                      muted={!!product.video_mute}
+                      autoPlay={!!product.video_autoplay}
+                      preload="metadata"
+                      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                    />
+                  )}
+                </div>
+                {vid.type === "youtube" && (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 12px 10px" }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "#555" }}>
+                      Video {idx + 1}
+                    </span>
+                    <a
+                      href={vid.watchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ fontSize: 11, color: "#111", textDecoration: "underline" }}
+                    >
+                      Watch on YouTube
+                    </a>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── Related Products ── */}
       <div className="related-products-wrapper">
         <h2 style={{ fontSize: 13, fontWeight: 800, textTransform: "uppercase", letterSpacing: "1.5px", color: "var(--text-muted)", borderBottom: "1px solid var(--border-glass)", paddingBottom: 16, marginBottom: 32 }}>
@@ -1407,6 +1479,16 @@ export default function ProductDetailClient({
         .gallery-dots-indicator {
           display: none;
         }
+        .product-videos-wrapper {
+          max-width: 1400px;
+          margin: 48px auto 0;
+          padding: 0 40px;
+        }
+        .product-videos-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 20px;
+        }
         .related-products-wrapper {
           max-width: 1400px;
           margin: 64px auto 0;
@@ -1495,6 +1577,14 @@ export default function ProductDetailClient({
           .gallery-dots-indicator .dot.active {
             background: #111;
             transform: scale(1.2);
+          }
+          .product-videos-wrapper {
+            margin-top: 24px !important;
+            padding: 0 16px !important;
+          }
+          .product-videos-grid {
+            grid-template-columns: 1fr !important;
+            gap: 16px !important;
           }
           .related-products-wrapper {
             margin-top: 24px !important;
