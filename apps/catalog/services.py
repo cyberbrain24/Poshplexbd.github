@@ -27,7 +27,22 @@ def get_cached_category_tree(include_inactive: bool = False) -> list:
             return f"{base_url.rstrip('/')}{url}"
         return url
 
-    category_map = {cat.id: {"id": cat.id, "name": cat.name, "slug": cat.slug, "parent_id": cat.parent_id, "is_active": cat.is_active, "listing_order": cat.listing_order, "image": get_full_url(cat.image.url) if cat.image else None, "children": []} for cat in all_categories}
+    category_map = {
+        cat.id: {
+            "id": cat.id,
+            "name": cat.name,
+            "slug": cat.slug,
+            "parent_id": cat.parent_id,
+            "is_active": cat.is_active,
+            "listing_order": cat.listing_order,
+            "is_highlighted": bool(cat.is_highlighted),
+            "highlight_color": cat.highlight_color or "#e11d48",
+            "highlight_label": cat.highlight_label or "",
+            "image": get_full_url(cat.image.url) if cat.image else None,
+            "children": []
+        }
+        for cat in all_categories
+    }
     roots = []
     
     for cat in all_categories:
@@ -85,6 +100,9 @@ def duplicate_product(product_id: int) -> Product:
         description=orig.description,
         is_active=False, # Save as inactive draft initially
         is_featured=False,
+        is_glowing=orig.is_glowing,
+        glow_color=orig.glow_color or "#e11d48",
+        badge_text=orig.badge_text or "",
         base_price=orig.base_price,
         brand=orig.brand,
         size_guide_template=orig.size_guide_template,

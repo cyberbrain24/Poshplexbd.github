@@ -760,7 +760,10 @@ export const Catalog: React.FC = () => {
       slug: node.slug,
       parent_id: node.parent_id,
       listing_order: node.listing_order || 0,
-      is_active: node.is_active
+      is_active: node.is_active,
+      is_highlighted: !!node.is_highlighted,
+      highlight_color: node.highlight_color || "#e11d48",
+      highlight_label: node.highlight_label || "",
     });
     setCategoryImage(null);
     setIsCategoryModalOpen(true);
@@ -826,7 +829,10 @@ export const Catalog: React.FC = () => {
         slug: node.slug,
         parent_id: node.parent_id,
         listing_order: node.listing_order || 0,
-        is_active: checked
+        is_active: checked,
+        is_highlighted: !!node.is_highlighted,
+        highlight_color: node.highlight_color || "#e11d48",
+        highlight_label: node.highlight_label || "",
       }, { headers: { Authorization: `Bearer ${token}` } });
       message.success(`Category ${checked ? 'activated' : 'deactivated'}`);
       loadMetadata();
@@ -843,6 +849,26 @@ export const Catalog: React.FC = () => {
           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <HolderOutlined style={{ color: "var(--text-muted, #9ca3af)", fontSize: 13, cursor: "grab" }} title="Drag with mouse to reorder or move under another category" />
             <span style={{ fontWeight: 500 }}>{node.name}</span>
+            {node.is_highlighted && (
+              <span
+                title={`Glow Highlight Enabled (${node.parent_id ? "Subcategory: Prism Shimmer" : "Parent: Editorial Halo"})`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: "0 6px",
+                  borderRadius: 999,
+                  background: `${node.highlight_color || "#e11d48"}22`,
+                  color: node.highlight_color || "#e11d48",
+                  border: `1px solid ${node.highlight_color || "#e11d48"}66`,
+                }}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: "50%", background: node.highlight_color || "#e11d48" }} />
+                {node.highlight_label ? node.highlight_label : (node.parent_id ? "SHIMMER" : "GLOW")}
+              </span>
+            )}
             {!node.is_active && <Tag color="default" style={{ marginLeft: 4, fontSize: 10 }}>Inactive</Tag>}
           </span>
           <Space size="small">
@@ -1202,6 +1228,9 @@ export const Catalog: React.FC = () => {
       is_active: product.is_active,
       is_featured: product.is_featured,
       is_sold_out: !!product.is_sold_out,
+      is_glowing: !!product.is_glowing,
+      glow_color: product.glow_color || "#e11d48",
+      badge_text: product.badge_text || "",
       base_price: product.base_price,
       purchase_price: product.purchase_price !== undefined && product.purchase_price !== null 
         ? product.purchase_price 
@@ -1256,7 +1285,7 @@ export const Catalog: React.FC = () => {
     setDeletedImageIds([]);
     setVariantBuilderOptions({});
     productForm.resetFields();
-    productForm.setFieldsValue({ is_active: true, is_featured: false, is_sold_out: false, product_type: "simple", purchase_price: null, image_filenames: "", video_urls: [""] });
+    productForm.setFieldsValue({ is_active: true, is_featured: false, is_sold_out: false, is_glowing: false, glow_color: "#e11d48", badge_text: "", product_type: "simple", purchase_price: null, image_filenames: "", video_urls: [""] });
     setIsProductModalOpen(true);
   };
 
@@ -2521,7 +2550,7 @@ export const Catalog: React.FC = () => {
                 <Button icon={<ReloadOutlined />} onClick={loadMetadata} style={{ borderRadius: 0 }}>
                   Refresh
                 </Button>
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditingCategory(null); categoryForm.resetFields(); setIsCategoryModalOpen(true); }} style={{ borderRadius: 0 }}>
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditingCategory(null); categoryForm.resetFields(); categoryForm.setFieldsValue({ is_active: true, listing_order: 0, is_highlighted: false, highlight_color: "#e11d48", highlight_label: "" }); setIsCategoryModalOpen(true); }} style={{ borderRadius: 0 }}>
                   Create Category
                 </Button>
               </Space>
@@ -3111,6 +3140,105 @@ export const Catalog: React.FC = () => {
               </Form.Item>
               <Form.Item name="description" label="Full Rich Description">
                 <Input.TextArea placeholder="Enter rich specifications details..." rows={4} style={{ borderRadius: 0 }} />
+              </Form.Item>
+
+              <Divider>Card Glow & Custom Badge</Divider>
+              <div style={{ marginBottom: 12, fontSize: 12, color: "var(--text-muted)" }}>
+                Highlight this product across all storefront grids (Home, Catalog, Related Products, Wishlist) with an animated Aura Frame glow and optional custom badge text.
+              </div>
+              <Row gutter={[12, 12]} align="middle">
+                <Col xs={24} sm={7}>
+                  <Form.Item name="is_glowing" label="Enable Card Glow" valuePropName="checked" initialValue={false}>
+                    <Switch checkedChildren="GLOW ON" unCheckedChildren="OFF" />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <Form.Item name="glow_color" label="Glow Accent Color" initialValue="#e11d48">
+                    <Input placeholder="#e11d48" style={{ borderRadius: 0 }} />
+                  </Form.Item>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: -12, marginBottom: 12 }}>
+                    {["#e11d48", "#7c3aed", "#0891b2", "#d97706", "#059669", "#db2777", "#b45309"].map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => productForm.setFieldsValue({ glow_color: hex })}
+                        aria-label={`Select color ${hex}`}
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: "50%",
+                          background: hex,
+                          border: "2px solid rgba(255,255,255,0.4)",
+                          cursor: "pointer",
+                          boxShadow: `0 0 8px ${hex}88`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                </Col>
+                <Col xs={24} sm={9}>
+                  <Form.Item name="badge_text" label="Custom Badge Text (optional)" initialValue="">
+                    <Input maxLength={40} placeholder="e.g. ON SALE, LIMITED EDITION" style={{ borderRadius: 0 }} />
+                  </Form.Item>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: -12, marginBottom: 12 }}>
+                    {["ON SALE", "LIMITED EDITION", "NEW DROP", "BEST SELLER", "TRENDING", "HOT"].map((txt) => (
+                      <Tag
+                        key={txt}
+                        style={{ cursor: "pointer", fontSize: 10, margin: 0 }}
+                        onClick={() => productForm.setFieldsValue({ badge_text: txt })}
+                      >
+                        {txt}
+                      </Tag>
+                    ))}
+                  </div>
+                </Col>
+              </Row>
+              <Form.Item noStyle shouldUpdate={(prev, cur) => prev.is_glowing !== cur.is_glowing || prev.glow_color !== cur.glow_color || prev.badge_text !== cur.badge_text}>
+                {({ getFieldValue }) => {
+                  const glowOn = !!getFieldValue("is_glowing");
+                  const gc = getFieldValue("glow_color") || "#e11d48";
+                  const bt = String(getFieldValue("badge_text") || "").trim();
+                  if (!glowOn && !bt) return null;
+                  return (
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 10,
+                        padding: "10px 14px",
+                        borderRadius: 6,
+                        border: glowOn ? `1.5px solid ${gc}` : "1px solid var(--border-glass)",
+                        boxShadow: glowOn ? `0 0 18px ${gc}55` : undefined,
+                        background: "rgba(0,0,0,0.25)",
+                        marginBottom: 8,
+                      }}
+                    >
+                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Preview:</span>
+                      {bt && (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            padding: "3px 9px",
+                            borderRadius: 3,
+                            background: "#111116",
+                            borderLeft: `2.5px solid ${gc}`,
+                            color: "#fff",
+                            fontSize: 10,
+                            fontWeight: 800,
+                            letterSpacing: 0.9,
+                            textTransform: "uppercase",
+                          }}
+                        >
+                          <span style={{ width: 5, height: 5, borderRadius: "50%", background: gc, boxShadow: `0 0 6px ${gc}` }} />
+                          {bt}
+                        </span>
+                      )}
+                      {glowOn && <span style={{ fontSize: 11, color: gc, fontWeight: 700 }}>Aura Frame Glow Active</span>}
+                    </div>
+                  );
+                }}
               </Form.Item>
               </>
             ) },
@@ -3729,6 +3857,46 @@ export const Catalog: React.FC = () => {
               {categories.map((c: any) => <Select.Option key={c.id} value={c.id}>{c.name}</Select.Option>)}
             </Select>
           </Form.Item>
+
+          <Divider>Highlight & Glow Effect</Divider>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>
+            Parent categories render an <b>Editorial Halo</b> orbiting rim glow; subcategories automatically render a distinct <b>Prism Shimmer</b> glass sweep so both look cohesive together.
+          </div>
+          <Row gutter={12}>
+            <Col span={10}>
+              <Form.Item name="is_highlighted" label="Enable Glow Highlight" valuePropName="checked" initialValue={false}>
+                <Switch checkedChildren="ON" unCheckedChildren="OFF" />
+              </Form.Item>
+            </Col>
+            <Col span={14}>
+              <Form.Item name="highlight_label" label="Micro Label (optional)" initialValue="">
+                <Input maxLength={16} placeholder="e.g. HOT, NEW, DROP, SALE" />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="highlight_color" label="Glow Accent Color" initialValue="#e11d48">
+            <Input placeholder="#e11d48" />
+          </Form.Item>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: -12, marginBottom: 16 }}>
+            {["#e11d48", "#7c3aed", "#0891b2", "#d97706", "#059669", "#db2777", "#b45309"].map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => categoryForm.setFieldsValue({ highlight_color: hex })}
+                aria-label={`Select color ${hex}`}
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: "50%",
+                  background: hex,
+                  border: "2px solid rgba(255,255,255,0.4)",
+                  cursor: "pointer",
+                  boxShadow: `0 0 8px ${hex}88`,
+                }}
+              />
+            ))}
+          </div>
+
           <Form.Item label="Category Image (Megamenu Preview)">
             <input 
               type="file" 

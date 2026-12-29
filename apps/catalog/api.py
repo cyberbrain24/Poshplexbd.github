@@ -29,6 +29,9 @@ class CategoryTreeSchema(Schema):
     parent_id: Optional[int] = None
     is_active: Optional[bool] = True
     listing_order: int = 0
+    is_highlighted: Optional[bool] = False
+    highlight_color: Optional[str] = "#e11d48"
+    highlight_label: Optional[str] = ""
     image: Optional[str] = None
     children: List[Any] = []
 
@@ -110,6 +113,9 @@ class ProductCreateInputSchema(Schema):
     is_active: Optional[bool] = True
     is_featured: Optional[bool] = False
     is_sold_out: Optional[bool] = False
+    is_glowing: Optional[bool] = None
+    glow_color: Optional[str] = None
+    badge_text: Optional[str] = None
     listing_order: int = 0
     base_price: Optional[Decimal] = None
     purchase_price: Optional[Decimal] = None
@@ -149,6 +155,9 @@ class ProductDetailResponseSchema(Schema):
     is_active: bool
     is_featured: bool
     is_sold_out: bool = False
+    is_glowing: bool = False
+    glow_color: Optional[str] = "#e11d48"
+    badge_text: Optional[str] = ""
     listing_order: int
     base_price: Optional[Decimal]
     purchase_price: Optional[Decimal] = None
@@ -413,6 +422,9 @@ def post_product_endpoint(request, data: ProductCreateInputSchema):
                 is_active=data.is_active,
                 is_featured=data.is_featured,
                 is_sold_out=getattr(data, 'is_sold_out', False) or False,
+                is_glowing=bool(getattr(data, 'is_glowing', False)),
+                glow_color=(getattr(data, 'glow_color', None) or "#e11d48").strip()[:20] or "#e11d48",
+                badge_text=(getattr(data, 'badge_text', None) or "").strip()[:40],
                 listing_order=data.listing_order,
                 base_price=data.base_price,
                 purchase_price=data.purchase_price,
@@ -669,6 +681,12 @@ def update_product_endpoint(request, slug: str, data: ProductCreateInputSchema):
             product.is_featured = data.is_featured
             if hasattr(data, 'is_sold_out') and data.is_sold_out is not None:
                 product.is_sold_out = data.is_sold_out
+            if hasattr(data, 'is_glowing') and data.is_glowing is not None:
+                product.is_glowing = bool(data.is_glowing)
+            if hasattr(data, 'glow_color') and data.glow_color is not None:
+                product.glow_color = (data.glow_color or "#e11d48").strip()[:20] or "#e11d48"
+            if hasattr(data, 'badge_text') and data.badge_text is not None:
+                product.badge_text = (data.badge_text or "").strip()[:40]
             product.listing_order = data.listing_order
             product.base_price = data.base_price
             product.purchase_price = data.purchase_price
@@ -1104,6 +1122,9 @@ class CategoryInputSchema(Schema):
     parent_id: Optional[int] = None
     is_active: Optional[bool] = True
     listing_order: int = 0
+    is_highlighted: Optional[bool] = None
+    highlight_color: Optional[str] = None
+    highlight_label: Optional[str] = None
 
 class CategoryReorderItemSchema(Schema):
     id: int
@@ -1147,7 +1168,10 @@ def create_category(request, data: CategoryInputSchema):
             slug=slug,
             parent_id=data.parent_id,
             is_active=data.is_active,
-            listing_order=data.listing_order
+            listing_order=data.listing_order,
+            is_highlighted=bool(data.is_highlighted),
+            highlight_color=(data.highlight_color or "#e11d48").strip()[:20] or "#e11d48",
+            highlight_label=(data.highlight_label or "").strip()[:32],
         )
         from apps.catalog.services import cache
         cache.delete("category_tree")
@@ -1174,6 +1198,12 @@ def update_category(request, cat_id: int, data: CategoryInputSchema):
         cat.parent_id = data.parent_id
         cat.is_active = data.is_active
         cat.listing_order = data.listing_order
+        if data.is_highlighted is not None:
+            cat.is_highlighted = bool(data.is_highlighted)
+        if data.highlight_color is not None:
+            cat.highlight_color = (data.highlight_color or "#e11d48").strip()[:20] or "#e11d48"
+        if data.highlight_label is not None:
+            cat.highlight_label = (data.highlight_label or "").strip()[:32]
         cat.save()
         from apps.catalog.services import cache
         cache.delete("category_tree")

@@ -72,13 +72,31 @@ export default function ProductCard({
     });
   };
 
+  const isGlowing = Boolean(product.is_glowing);
+  const glowColor = product.glow_color || "#e11d48";
+  const badgeText = (product.badge_text || "").trim();
+
   return (
-    <div style={{ position: "relative", display: "flex", flexDirection: "column", height: "100%", width: "100%", minWidth: 0 }}>
+    <div
+      className={isGlowing ? "product-card-glow" : ""}
+      style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        width: "100%",
+        minWidth: 0,
+        ...(isGlowing || badgeText ? { ["--prod-glow" as any]: glowColor } : {}),
+      }}
+    >
       <Link
         href={`/product/${product.slug}`}
         style={{ textDecoration: "none", color: "inherit", display: "flex", flexDirection: "column", flex: 1, width: "100%", minWidth: 0 }}
       >
-        <div style={{ position: "relative", background: "#f0f0f0", overflow: "hidden", aspectRatio: "3/4", width: "100%" }}>
+        <div
+          className="product-card-media-box"
+          style={{ position: "relative", background: "#f0f0f0", overflow: "hidden", aspectRatio: "3/4", width: "100%" }}
+        >
           <Image unoptimized={true}
             src={imageUrl}
             alt={product.name}
@@ -98,6 +116,12 @@ export default function ProductCard({
           {product.is_sold_out && (
             <div style={{ position: "absolute", top: 8, right: 8, background: "#dc2626", color: "#fff", fontSize: 8.5, fontWeight: 800, letterSpacing: "1px", padding: "2px 6px", borderRadius: 2, zIndex: 3 }}>
               SOLD OUT
+            </div>
+          )}
+          {badgeText && (
+            <div className="product-custom-badge">
+              <span className="product-custom-badge-dot" />
+              <span>{badgeText}</span>
             </div>
           )}
         </div>

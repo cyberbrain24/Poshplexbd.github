@@ -64,6 +64,10 @@ class Category(models.Model):
     parent = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='children')
     is_active = models.BooleanField(default=True)
     listing_order = models.IntegerField(default=0, help_text="Used for manual display ordering (lower numbers appear first).")
+    # Storefront highlight / glow configuration (parent & child render distinct complementary animations)
+    is_highlighted = models.BooleanField(default=False, help_text="Highlight this category/subcategory with a glow effect on the storefront.")
+    highlight_color = models.CharField(max_length=20, blank=True, default="#e11d48", help_text="Hex accent color for category highlight glow.")
+    highlight_label = models.CharField(max_length=32, blank=True, default="", help_text="Optional micro badge label e.g. HOT, NEW, DROP.")
 
     class Meta:
         ordering = ['listing_order', 'id']
@@ -181,6 +185,10 @@ class Product(models.Model):
     is_active = models.BooleanField(default=True)
     is_featured = models.BooleanField(default=False)
     is_sold_out = models.BooleanField(default=False)
+    # Storefront product card highlight / glow & custom badge configuration
+    is_glowing = models.BooleanField(default=False, help_text="Highlight this product card with an animated glow effect everywhere.")
+    glow_color = models.CharField(max_length=20, blank=True, default="#e11d48", help_text="Hex accent color for the product card glow.")
+    badge_text = models.CharField(max_length=40, blank=True, default="", help_text="Optional custom badge text shown on the product card e.g. ON SALE, LIMITED EDITION.")
     base_price = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
     purchase_price = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, help_text="Costing / purchase price for simple product")
     

@@ -159,30 +159,47 @@ export default async function Home() {
           className="home-categories-grid"
           style={{ ["--cat-count" as any]: Math.max(categories.length, 1) }}
         >
-          {categories.map((cat: any) => (
-            <Link key={cat.id} href={`/catalog/${cat.slug}`} className="category-card-link" style={{ textDecoration: "none" }}>
+          {categories.map((cat: any) => {
+            const isHighlighted = Boolean(cat.is_highlighted);
+            const hlColor = cat.highlight_color || "#e11d48";
+            const hlLabel = (cat.highlight_label || "").trim();
+            return (
+            <Link
+              key={cat.id}
+              href={`/catalog/${cat.slug}`}
+              className="category-card-link"
+              style={{
+                textDecoration: "none",
+                ...(isHighlighted ? { ["--hl-color" as any]: hlColor } : {}),
+              }}
+            >
               <div className="category-card-inner" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                <div
-                  className="category-image-wrapper"
-                  style={{
-                    position: "relative",
-                    background: "#f1f1f1",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: 4,
-                    overflow: "hidden",
-                    border: "1px solid #eaeaea",
-                  }}
-                >
-                  {cat.image ? (
-                    <Image src={cat.image} alt="" fill sizes="(max-width: 768px) 25vw, 160px" priority unoptimized style={{ objectFit: "cover" }} />
-                  ) : (
-                    <span style={{ color: "#777", fontSize: 10, textTransform: "uppercase" }}>No Image</span>
-                  )}
+                <div className={isHighlighted ? "cat-glow-parent-frame" : ""} style={{ width: isHighlighted ? undefined : "auto", position: "relative" }}>
+                  <div
+                    className="category-image-wrapper"
+                    style={{
+                      position: "relative",
+                      background: "#f1f1f1",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderRadius: 4,
+                      overflow: "hidden",
+                      border: "1px solid #eaeaea",
+                    }}
+                  >
+                    {cat.image ? (
+                      <Image src={cat.image} alt="" fill sizes="(max-width: 768px) 25vw, 160px" priority unoptimized style={{ objectFit: "cover" }} />
+                    ) : (
+                      <span style={{ color: "#777", fontSize: 10, textTransform: "uppercase" }}>No Image</span>
+                    )}
+                    {isHighlighted && hlLabel && (
+                      <span className="cat-glow-parent-chip">{hlLabel}</span>
+                    )}
+                  </div>
                 </div>
                 <span
-                  className="category-name-text"
+                  className={`category-name-text ${isHighlighted ? "cat-glow-parent-title" : ""}`}
                   style={{
                     color: "var(--text-main)",
                     fontWeight: 700,
@@ -195,7 +212,8 @@ export default async function Home() {
                 </span>
               </div>
             </Link>
-          ))}
+            );
+          })}
         </div>
         <style dangerouslySetInnerHTML={{__html: `
           .home-categories-grid {
@@ -279,14 +297,23 @@ export default async function Home() {
         </div>
 
         <div className="product-grid">
-          {products.slice(0, 18).map((product: any, i: number) => (
+          {products.slice(0, 18).map((product: any, i: number) => {
+            const isGlowing = Boolean(product.is_glowing);
+            const glowColor = product.glow_color || "#e11d48";
+            const badgeText = (product.badge_text || "").trim();
+            return (
             <div
               key={product.id}
-              className="product-card"
-              style={{ display: "flex", flexDirection: "column" }}
+              className={`product-card ${isGlowing ? "product-card-glow" : ""}`}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                ...(isGlowing || badgeText ? { ["--prod-glow" as any]: glowColor } : {}),
+              }}
             >
               <Link href={`/product/${product.slug}`} style={{ flex: 1, textDecoration: "none", color: "inherit", display: "flex", flexDirection: "column" }}>
                 <div
+                  className="product-card-media-box"
                   style={{
                     background: "#f5f5f5",
                     aspectRatio: "3/4",
@@ -323,6 +350,12 @@ export default async function Home() {
                       NEW
                     </div>
                   )}
+                  {badgeText && (
+                    <div className="product-custom-badge">
+                      <span className="product-custom-badge-dot" />
+                      <span>{badgeText}</span>
+                    </div>
+                  )}
                 </div>
                 <div style={{ padding: "0 4px" }}>
                   {Boolean((product.rating_count && product.rating_count > 0) || (product.rating_average && product.rating_average > 0)) && (
@@ -351,7 +384,8 @@ export default async function Home() {
                 </div>
               </Link>
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

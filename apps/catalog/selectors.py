@@ -103,6 +103,9 @@ def get_product_details(slug: str = None, product: Product = None) -> dict:
         "is_active": product.is_active,
         "is_featured": product.is_featured,
         "is_sold_out": getattr(product, 'is_sold_out', False),
+        "is_glowing": bool(getattr(product, 'is_glowing', False)),
+        "glow_color": getattr(product, 'glow_color', None) or "#e11d48",
+        "badge_text": getattr(product, 'badge_text', None) or "",
         "listing_order": product.listing_order,
         "base_price": float(product.base_price) if product.base_price else None,
         "purchase_price": float(product.purchase_price) if getattr(product, 'purchase_price', None) is not None else (

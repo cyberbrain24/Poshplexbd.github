@@ -1198,3 +1198,440 @@ input:focus, select:focus, textarea:focus {
   animation: variationPulse 1.2s ease-out;
   border-radius: 8px;
 }
+
+/* ============================================================
+   POSHPLEX HIGHLIGHT & GLOW SYSTEM
+   Three intentionally distinct, harmonious animation languages:
+   1. Parent Category  -> "Editorial Halo" (slow orbiting rim + ambient breath)
+   2. Subcategory      -> "Prism Shimmer"  (diagonal specular glass sweep + corner pulse)
+   3. Product Card     -> "Aura Frame"     (soft luminous frame + floating badge sheen)
+   ============================================================ */
+
+/* --- Keyframes --- */
+@keyframes poshOrbitSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes poshHaloBreath {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--hl-color, #e11d48) 38%, transparent),
+      0 4px 16px -4px color-mix(in srgb, var(--hl-color, #e11d48) 40%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--hl-color, #e11d48) 72%, transparent),
+      0 8px 26px -2px color-mix(in srgb, var(--hl-color, #e11d48) 62%, transparent);
+  }
+}
+
+@keyframes poshBeamSlide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(110%); }
+}
+
+@keyframes poshDotPulse {
+  0%, 100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--hl-color, #e11d48) 70%, transparent);
+  }
+  50% {
+    transform: scale(1.18);
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+
+@keyframes poshPrismSweep {
+  0% { transform: translateX(-135%) skewX(-22deg); opacity: 0; }
+  18% { opacity: 0.9; }
+  52% { transform: translateX(155%) skewX(-22deg); opacity: 0; }
+  100% { transform: translateX(155%) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes poshSubBorderGlow {
+  0%, 100% {
+    border-color: color-mix(in srgb, var(--hl-color, #e11d48) 35%, #e5e5e5);
+    box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--hl-color, #e11d48) 28%, transparent);
+  }
+  50% {
+    border-color: color-mix(in srgb, var(--hl-color, #e11d48) 85%, #ffffff);
+    box-shadow: 0 4px 16px -3px color-mix(in srgb, var(--hl-color, #e11d48) 45%, transparent);
+  }
+}
+
+@keyframes poshProductAura {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--prod-glow, #e11d48) 30%, transparent),
+      0 4px 18px -6px color-mix(in srgb, var(--prod-glow, #e11d48) 38%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--prod-glow, #e11d48) 72%, transparent),
+      0 10px 30px -4px color-mix(in srgb, var(--prod-glow, #e11d48) 58%, transparent);
+  }
+}
+
+@keyframes poshBadgeGlint {
+  0%, 60% { transform: translateX(-140%) skewX(-20deg); }
+  100% { transform: translateX(220%) skewX(-20deg); }
+}
+
+/* --- 1A. Parent Category on Home "Shop by Category" (Editorial Halo) --- */
+.cat-glow-parent-frame {
+  position: relative;
+  padding: 2.5px;
+  border-radius: 7px;
+  overflow: hidden;
+  animation: poshHaloBreath 3.8s ease-in-out infinite;
+  background: color-mix(in srgb, var(--hl-color, #e11d48) 12%, #f5f5f5);
+}
+
+.cat-glow-parent-frame::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 210deg,
+    color-mix(in srgb, var(--hl-color, #e11d48) 95%, #fff) 285deg,
+    #ffffff 320deg,
+    var(--hl-color, #e11d48) 345deg,
+    transparent 360deg
+  );
+  animation: poshOrbitSpin 7.5s linear infinite;
+  z-index: 0;
+}
+
+.cat-glow-parent-frame > .category-image-wrapper {
+  position: relative;
+  z-index: 1;
+  border: none !important;
+  border-radius: 5px !important;
+}
+
+.cat-glow-parent-chip {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #fff;
+  background: color-mix(in srgb, var(--hl-color, #e11d48) 92%, #111);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--hl-color, #e11d48) 55%, transparent);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.cat-glow-parent-title {
+  color: color-mix(in srgb, var(--hl-color, #e11d48) 78%, #111) !important;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--hl-color, #e11d48) 28%, transparent);
+}
+
+/* --- 1B. Parent Category in Desktop Header Nav (Aurora Beam + Pulse Dot) --- */
+.nav-cat-glow-parent {
+  position: relative !important;
+  color: color-mix(in srgb, var(--hl-color, #e11d48) 82%, #111) !important;
+  font-weight: 800 !important;
+  overflow: visible;
+}
+
+.nav-cat-glow-parent::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--hl-color, #e11d48),
+    #ffffff,
+    var(--hl-color, #e11d48),
+    transparent
+  );
+  background-size: 200% 100%;
+  animation: poshNavBeam 2.8s linear infinite;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--hl-color, #e11d48) 75%, transparent);
+  pointer-events: none;
+}
+
+@keyframes poshNavBeam {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.nav-cat-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hl-color, #e11d48);
+  margin-right: 5px;
+  vertical-align: middle;
+  flex-shrink: 0;
+  animation: poshDotPulse 2s ease-in-out infinite;
+}
+
+.nav-cat-micro-label {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--hl-color, #e11d48);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* --- 1C. Parent Category in Mobile Drawer (Left Energy Rail + Soft Wash) --- */
+.mob-cat-glow-parent {
+  position: relative;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px !important;
+  border-radius: 6px;
+  border-left: 3px solid var(--hl-color, #e11d48) !important;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--hl-color, #e11d48) 12%, transparent) 0%,
+    transparent 100%
+  );
+  color: color-mix(in srgb, var(--hl-color, #e11d48) 82%, #111) !important;
+  box-shadow: 0 2px 12px -6px color-mix(in srgb, var(--hl-color, #e11d48) 45%, transparent);
+  overflow: hidden;
+}
+
+/* --- 2A. Subcategory in Desktop Megamenu (Prism Shimmer — distinct from Parent Halo!) --- */
+.subcat-glow-child {
+  position: relative;
+  border-radius: 10px;
+  padding: 6px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--hl-color, #e11d48) 9%, #ffffff),
+    #ffffff
+  );
+  transition: transform 0.25s ease;
+}
+
+.subcat-glow-child:hover {
+  transform: translateY(-3px);
+}
+
+.subcat-glow-child-thumb {
+  position: relative;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  border: 1.5px solid color-mix(in srgb, var(--hl-color, #e11d48) 55%, #ffffff) !important;
+  animation: poshSubBorderGlow 3.2s ease-in-out infinite;
+}
+
+.subcat-glow-child-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.55) 48%,
+    color-mix(in srgb, var(--hl-color, #e11d48) 32%, rgba(255, 255, 255, 0.35)) 55%,
+    transparent 80%
+  );
+  animation: poshPrismSweep 3.8s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.subcat-glow-ribbon {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  z-index: 3;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--hl-color, #e11d48);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid color-mix(in srgb, var(--hl-color, #e11d48) 45%, transparent);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+/* --- 2B. Subcategory in Mobile Drawer (Corner Pulse + Soft Glass Sweep) --- */
+.mob-subcat-glow-child .mobile-subcategory-thumb {
+  position: relative;
+  border: 1.5px solid color-mix(in srgb, var(--hl-color, #e11d48) 60%, #ffffff) !important;
+  animation: poshSubBorderGlow 3.4s ease-in-out infinite;
+  overflow: hidden !important;
+}
+
+.mob-subcat-glow-child .mobile-subcategory-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 75%
+  );
+  animation: poshPrismSweep 4.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mob-subcat-glow-child .mobile-subcategory-label {
+  color: color-mix(in srgb, var(--hl-color, #e11d48) 82%, #111) !important;
+  font-weight: 800 !important;
+}
+
+/* --- 2C. Subcategory Pill inside Category page --- */
+.subpill-glow-child {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--hl-color, #e11d48) 60%, #ddd) !important;
+  box-shadow: 0 3px 12px -4px color-mix(in srgb, var(--hl-color, #e11d48) 45%, transparent) !important;
+}
+
+.subpill-glow-child::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.5) 50%, transparent 75%);
+  animation: poshPrismSweep 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* --- 3. Product Card Glow ("Aura Frame" — elevated editorial gallery frame) --- */
+.product-card-glow {
+  position: relative;
+  border-radius: 6px;
+  padding: 4px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--prod-glow, #e11d48) 8%, #ffffff) 0%,
+    #ffffff 60%,
+    color-mix(in srgb, var(--prod-glow, #e11d48) 5%, #ffffff) 100%
+  );
+  animation: poshProductAura 4.2s ease-in-out infinite;
+  transition: transform 0.25s ease;
+}
+
+.product-card-glow:hover {
+  transform: translateY(-2px);
+}
+
+.product-card-glow .product-card-media-box {
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* Creative Custom Badge Text perched cleanly at bottom-left of product image */
+.product-custom-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  right: auto;
+  max-width: calc(100% - 16px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: rgba(17, 17, 22, 0.88);
+  border-left: 2.5px solid var(--prod-glow, #e11d48);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  line-height: 1.1;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.product-custom-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+  animation: poshBadgeGlint 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.product-custom-badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--prod-glow, #e11d48);
+  box-shadow: 0 0 6px var(--prod-glow, #e11d48);
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .cat-glow-parent-frame {
+    padding: 2px;
+    border-radius: 6px;
+  }
+  .cat-glow-parent-chip {
+    top: 4px;
+    right: 4px;
+    font-size: 6.5px;
+    padding: 1px 4px;
+    letter-spacing: 0.4px;
+  }
+  .product-card-glow {
+    padding: 3px;
+  }
+  .product-custom-badge {
+    bottom: 6px;
+    left: 6px;
+    padding: 3px 7px;
+    font-size: 8px;
+    letter-spacing: 0.7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-glow-parent-frame,
+  .cat-glow-parent-frame::before,
+  .nav-cat-glow-parent::after,
+  .nav-cat-dot,
+  .subcat-glow-child-thumb,
+  .subcat-glow-child-thumb::after,
+  .mob-subcat-glow-child .mobile-subcategory-thumb,
+  .mob-subcat-glow-child .mobile-subcategory-thumb::after,
+  .subpill-glow-child::after,
+  .product-card-glow,
+  .product-custom-badge::after {
+    animation: none !important;
+  }
+}

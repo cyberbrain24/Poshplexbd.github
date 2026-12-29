@@ -320,15 +320,22 @@ export default function Header({
           {categories.map((cat: any) => {
             const isActive = isCategoryActive(cat);
             const isCatalogPage = pathname && pathname.startsWith("/catalog");
+            const isHighlighted = Boolean(cat.is_highlighted);
+            const hlColor = cat.highlight_color || "#e11d48";
+            const hlLabel = (cat.highlight_label || "").trim();
+            const parentHlStyle = isHighlighted ? { ["--hl-color" as any]: hlColor } : undefined;
 
             if (isCatalogPage) {
               return (
                 <Link 
                   key={cat.id}
                   href={`/catalog/${cat.slug}`}
-                  className={`header-nav-tab ${isActive ? "active" : ""}`}
+                  className={`header-nav-tab ${isActive ? "active" : ""} ${isHighlighted ? "nav-cat-glow-parent" : ""}`}
+                  style={parentHlStyle}
                 >
+                  {isHighlighted && <span className="nav-cat-dot" />}
                   {cat.name}
+                  {isHighlighted && hlLabel && <span className="nav-cat-micro-label">{hlLabel}</span>}
                 </Link>
               );
             } else {
@@ -337,8 +344,8 @@ export default function Header({
                   key={cat.id} 
                   onMouseEnter={() => setHoveredCategory(cat.id)}
                   onMouseLeave={() => setHoveredCategory(null)}
-                  className={`header-nav-tab ${isActive ? "active" : ""}`}
-                  style={{ cursor: "pointer" }}
+                  className={`header-nav-tab ${isActive ? "active" : ""} ${isHighlighted ? "nav-cat-glow-parent" : ""}`}
+                  style={{ cursor: "pointer", ...(parentHlStyle || {}) }}
                 >
                   <Link 
                     href={`/catalog/${cat.slug}`} 
@@ -353,7 +360,9 @@ export default function Header({
                       whiteSpace: "nowrap"
                     }}
                   >
+                    {isHighlighted && <span className="nav-cat-dot" />}
                     {cat.name}
+                    {isHighlighted && hlLabel && <span className="nav-cat-micro-label">{hlLabel}</span>}
                   </Link>
                   
                   {/* Megamenu dropdown */}
@@ -379,35 +388,60 @@ export default function Header({
                         whiteSpace: "nowrap"
                       }}>
                       <div style={{ display: "flex", gap: 24, justifyContent: "center" }}>
-                        {cat.children.map((child: any) => (
+                        {cat.children.map((child: any) => {
+                          const childHl = Boolean(child.is_highlighted);
+                          const childColor = child.highlight_color || "#e11d48";
+                          const childLabel = (child.highlight_label || "").trim();
+                          return (
                           <Link 
                             key={child.id} 
                             href={`/catalog/${child.slug}`}
-                            style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, textDecoration: "none" }}
-                          >
-                            <div style={{
-                              width: 140,
-                              height: 140,
-                              position: "relative",
-                              borderRadius: 8,
-                              overflow: "hidden",
-                              background: "#f7f7f7",
+                            className={childHl ? "subcat-glow-child" : ""}
+                            style={{
                               display: "flex",
+                              flexDirection: "column",
                               alignItems: "center",
-                              justifyContent: "center",
-                              border: "1px solid #f0f0f0"
-                            }}>
+                              gap: 12,
+                              textDecoration: "none",
+                              ...(childHl ? { ["--hl-color" as any]: childColor } : {}),
+                            }}
+                          >
+                            <div
+                              className={childHl ? "subcat-glow-child-thumb" : ""}
+                              style={{
+                                width: 140,
+                                height: 140,
+                                position: "relative",
+                                borderRadius: 8,
+                                overflow: "hidden",
+                                background: "#f7f7f7",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                border: "1px solid #f0f0f0"
+                              }}
+                            >
                               {child.image ? (
                                 <Image unoptimized={true} src={child.image} alt={child.name} fill sizes="140px" style={{ objectFit: "cover" }} />
                               ) : (
                                 <span style={{ color: "#777", fontSize: 10, textTransform: "uppercase" }}>No Image</span>
                               )}
+                              {childHl && childLabel && (
+                                <span className="subcat-glow-ribbon">{childLabel}</span>
+                              )}
                             </div>
-                            <span style={{ color: "var(--text-main, #333)", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "1px" }}>
+                            <span style={{
+                              color: childHl ? childColor : "var(--text-main, #333)",
+                              fontSize: 12,
+                              fontWeight: childHl ? 800 : 600,
+                              textTransform: "uppercase",
+                              letterSpacing: "1px"
+                            }}>
                               {child.name}
                             </span>
                           </Link>
-                        ))}
+                          );
+                        })}
                       </div>
                       
                       <Link 
@@ -576,26 +610,38 @@ export default function Header({
             }
           }}
         >
-          {categories.map((cat: any) => (
+          {categories.map((cat: any) => {
+            const isHighlighted = Boolean(cat.is_highlighted);
+            const hlColor = cat.highlight_color || "#e11d48";
+            const hlLabel = (cat.highlight_label || "").trim();
+            return (
             <div key={cat.id} className="mobile-menu-category-block">
-              {/* Category Main Header Link */}
+              {/* Category Main Header Link (Editorial Left Energy Rail when highlighted) */}
               <Link 
                 href={`/catalog/${cat.slug}`} 
                 onClick={closeMenu}
-                className="mobile-category-title-link"
+                className={`mobile-category-title-link ${isHighlighted ? "mob-cat-glow-parent" : ""}`}
+                style={isHighlighted ? { ["--hl-color" as any]: hlColor } : undefined}
               >
-                {cat.name}
+                {isHighlighted && <span className="nav-cat-dot" style={{ marginRight: 0 }} />}
+                <span>{cat.name}</span>
+                {isHighlighted && hlLabel && <span className="nav-cat-micro-label">{hlLabel}</span>}
               </Link>
               
-              {/* Single row of Subcategories with Images */}
+              {/* Single row of Subcategories with Images (Prism Shimmer when highlighted — distinct from parent) */}
               {cat.children && cat.children.length > 0 && (
                 <div className="mobile-menu-subcategories">
-                  {cat.children.map((child: any) => (
+                  {cat.children.map((child: any) => {
+                    const childHl = Boolean(child.is_highlighted);
+                    const childColor = child.highlight_color || "#e11d48";
+                    const childLabel = (child.highlight_label || "").trim();
+                    return (
                     <Link
                       key={child.id}
                       href={`/catalog/${child.slug}`}
                       onClick={closeMenu}
-                      className="mobile-subcategory-item"
+                      className={`mobile-subcategory-item ${childHl ? "mob-subcat-glow-child" : ""}`}
+                      style={childHl ? { ["--hl-color" as any]: childColor } : undefined}
                     >
                       <div className="mobile-subcategory-thumb">
                         {child.image ? (
@@ -610,16 +656,23 @@ export default function Header({
                         ) : (
                           <span style={{ color: "#666", fontSize: 8, textTransform: "uppercase", fontWeight: 700 }}>Street</span>
                         )}
+                        {childHl && childLabel && (
+                          <span className="subcat-glow-ribbon" style={{ fontSize: 6.5, padding: "1px 4px", bottom: 3, left: 3 }}>
+                            {childLabel}
+                          </span>
+                        )}
                       </div>
                       <span className="mobile-subcategory-label">
                         {child.name}
                       </span>
                     </Link>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

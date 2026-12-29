@@ -51,6 +51,9 @@ type Category = {
   slug: string;
   children: Category[];
   image?: string | null;
+  is_highlighted?: boolean;
+  highlight_color?: string;
+  highlight_label?: string;
 };
 
 type Product = any;
@@ -101,6 +104,9 @@ function SubcategoryNav({
         {children.map((sub, idx) => {
           const isActive =
             activeSlug?.toLowerCase() === sub.slug.toLowerCase();
+          const subHl = Boolean(sub.is_highlighted);
+          const subColor = sub.highlight_color || "#e11d48";
+          const subLabel = (sub.highlight_label || "").trim();
           return (
             <Link
               key={sub.id}
@@ -113,11 +119,12 @@ function SubcategoryNav({
                 flexDirection: "column",
                 alignItems: "center",
                 width: "auto",
-                minWidth: 80
+                minWidth: 80,
+                ...(subHl ? { ["--hl-color" as any]: subColor } : {}),
               }}
             >
               <div
-                className={`sub-circle ${isActive ? "active" : ""}`}
+                className={`sub-circle ${isActive ? "active" : ""} ${subHl ? "subpill-glow-child" : ""}`}
                 style={{
                   width: 72,
                   height: 72,
@@ -127,7 +134,11 @@ function SubcategoryNav({
                   alignItems: "center",
                   justifyContent: "center",
                   fontSize: 24,
-                  border: isActive ? "2.5px solid #c8102e" : "2.5px solid transparent",
+                  border: isActive
+                    ? "2.5px solid #c8102e"
+                    : subHl
+                    ? `2px solid ${subColor}`
+                    : "2.5px solid transparent",
                   overflow: "hidden",
                   position: "relative"
                 }}
@@ -137,14 +148,35 @@ function SubcategoryNav({
                 ) : (
                   getCategoryIcon(sub.name)
                 )}
+                {subHl && subLabel && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      bottom: 2,
+                      left: "50%",
+                      transform: "translateX(-50%)",
+                      background: subColor,
+                      color: "#fff",
+                      fontSize: 7,
+                      fontWeight: 900,
+                      letterSpacing: "0.5px",
+                      padding: "1px 4px",
+                      borderRadius: 999,
+                      whiteSpace: "nowrap",
+                      zIndex: 2,
+                    }}
+                  >
+                    {subLabel}
+                  </span>
+                )}
               </div>
               <p
                 style={{
                   fontSize: 10,
-                  fontWeight: 700,
+                  fontWeight: subHl ? 800 : 700,
                   textTransform: "uppercase",
                   letterSpacing: "0.5px",
-                  color: isActive ? "#ffffff" : "#cccccc",
+                  color: isActive ? "#ffffff" : subHl ? subColor : "#cccccc",
                   marginTop: 8,
                   lineHeight: 1.2,
                   whiteSpace: "nowrap"
