@@ -362,9 +362,9 @@ const CLOUDFLARE_IPV6_PREFIXES = [
 ];
 
 /**
- * Check if an IP address belongs to private, loopback, reserved, origin server, or CDN proxy subnets
+ * Check if an IP address belongs to private, loopback, reserved, origin server, or (optionally) CDN proxy subnets
  */
-const isPrivateOrReservedIP = (ip: string): boolean => {
+const isPrivateOrReservedIP = (ip: string, allowCdnRanges = false): boolean => {
   const clean = ip.trim().toLowerCase().replace(/^::ffff:/, "");
   if (
     clean === "0.0.0.0" ||
@@ -390,13 +390,17 @@ const isPrivateOrReservedIP = (ip: string): boolean => {
     clean === "::" ||
     clean.startsWith("fc") ||
     clean.startsWith("fd") ||
-    clean.startsWith("fe80") ||
-    CLOUDFLARE_IPV6_PREFIXES.some((prefix) => clean.startsWith(prefix))
+    clean.startsWith("fe80")
   ) {
     return true;
   }
-  if (CLOUDFLARE_IPV4_CIDRS.some((cidr) => isInCidrV4(clean, cidr))) {
-    return true;
+  if (!allowCdnRanges) {
+    if (CLOUDFLARE_IPV6_PREFIXES.some((prefix) => clean.startsWith(prefix))) {
+      return true;
+    }
+    if (CLOUDFLARE_IPV4_CIDRS.some((cidr) => isInCidrV4(clean, cidr))) {
+      return true;
+    }
   }
   return false;
 };
@@ -404,7 +408,7 @@ const isPrivateOrReservedIP = (ip: string): boolean => {
 /**
  * Validate that an IP is a legitimate, public IPv4 or IPv6 string
  */
-const isValidPublicIP = (ip: string | undefined): boolean => {
+const isValidPublicIP = (ip: string | undefined, allowCdnRanges = false): boolean => {
   if (!ip) return false;
   // Strip IPv4-mapped IPv6 prefix, brackets from IPv6, and trailing port
   let clean = ip.trim().replace(/^::ffff:/i, "");
@@ -420,7 +424,7 @@ const isValidPublicIP = (ip: string | undefined): boolean => {
   const isIPv6 = clean.includes(":") && clean.length >= 2 && clean.length <= 45;
 
   if (!isIPv4 && !isIPv6) return false;
-  return !isPrivateOrReservedIP(clean);
+  return !isPrivateOrReservedIP(clean, allowCdnRanges);
 };
 
 /**
@@ -440,15 +444,16 @@ const sanitizePublicIP = (ip: string): string => {
  * Extract the true client public IP in a Cloudflare / Reverse-Proxy architecture
  */
 const extractClientIP = (req: Request, fallbackCandidate?: string): string | undefined => {
-  // 1. Cloudflare raw visitor IP (highest priority)
-  const cfConnectingIp = req.headers.get("cf-connecting-ip")?.trim();
-  if (cfConnectingIp && isValidPublicIP(cfConnectingIp)) {
+  // 1. Cloudflare raw visitor IP (highest priority; allow CDN ranges since CF-Connecting-IP
+  // legitimately holds visitor IPs for Cloudflare WARP / Zero Trust / Private Relay users)
+  const cfConnectingIp = req.headers.get("cf-connecting-ip")?.split(",")[0]?.trim();
+  if (cfConnectingIp && isValidPublicIP(cfConnectingIp, true)) {
     return sanitizePublicIP(cfConnectingIp);
   }
 
-  // 2. Akamai / Cloudflare Enterprise
-  const trueClientIp = req.headers.get("true-client-ip")?.trim();
-  if (trueClientIp && isValidPublicIP(trueClientIp)) {
+  // 2. Akamai / Cloudflare Enterprise (also an edge-populated true visitor IP header)
+  const trueClientIp = req.headers.get("true-client-ip")?.split(",")[0]?.trim();
+  if (trueClientIp && isValidPublicIP(trueClientIp, true)) {
     return sanitizePublicIP(trueClientIp);
   }
 
