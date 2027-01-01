@@ -710,6 +710,8 @@ export const sendServerEvent = async (
     await fetch("/api/fb-capi", {
       method: "POST",
       credentials: "same-origin",
+      // keepalive ensures critical Purchase events finish even when redirecting to /checkout/success
+      keepalive: true,
       headers: {
         "Content-Type": "application/json",
       },

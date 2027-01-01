@@ -21,6 +21,8 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV production
 ENV NEXT_TELEMETRY_DISABLED 1
+# Prefer IPv4 DNS resolution so outbound Meta CAPI calls avoid Docker IPv6 timeouts
+ENV NODE_OPTIONS="--dns-result-order=ipv4first"
 
 # Create non-root user for security
 RUN addgroup --system --gid 1001 nodejs

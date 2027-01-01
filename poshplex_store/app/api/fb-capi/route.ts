@@ -1,6 +1,37 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import crypto from "crypto";
+import dns from "dns";
+
+// Prefer IPv4 DNS results so Docker containers don't hit intermittent IPv6 ETIMEDOUT to graph.facebook.com
+try {
+  dns.setDefaultResultOrder("ipv4first");
+} catch {
+  // Ignore on runtimes where setDefaultResultOrder is unsupported
+}
+
+async function dispatchToMetaCapi(url: string, body: string): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.status < 500 || attempt === 1) {
+        return res;
+      }
+      lastError = new Error(`Meta Graph API HTTP ${res.status}`);
+    } catch (err) {
+      lastError = err;
+      if (attempt === 1) throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  throw lastError;
+}
 
 const hashData = (
   val: string | undefined,
@@ -674,16 +705,10 @@ export async function POST(req: Request) {
       await new Promise((resolve) => setTimeout(resolve, 2500));
     }
 
-    // 6. Dispatch to Facebook Graph API
-    const fbRes = await fetch(
+    // 6. Dispatch to Facebook Graph API (IPv4-first DNS, 8s timeout, 1 retry on transient failures)
+    const fbRes = await dispatchToMetaCapi(
       `https://graph.facebook.com/v21.0/${PIXEL_ID}/events?access_token=${ACCESS_TOKEN}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      }
+      JSON.stringify(payload)
     );
 
     const fbData = await fbRes.json();

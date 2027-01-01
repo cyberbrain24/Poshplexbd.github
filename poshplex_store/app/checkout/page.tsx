@@ -177,6 +177,7 @@ export default function CheckoutPage() {
   const [showPromoInput, setShowPromoInput] = useState(false);
   const checkoutSessionToken = useRef<string>("");
   const abandonCaptureDebounceTimer = useRef<NodeJS.Timeout | null>(null);
+  const isSubmittingRef = useRef<boolean>(false);
 
   const handleTextareaAutoGrow = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     handleChange(e);
@@ -634,6 +635,8 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Synchronous guard prevents rapid mobile double-taps from placing duplicate orders or firing duplicate Purchase events
+    if (isSubmittingRef.current || success) return;
     setPhoneTouched(true);
 
     if (cart.length === 0) {
@@ -673,6 +676,7 @@ export default function CheckoutPage() {
       return;
     }
 
+    isSubmittingRef.current = true;
     setLoading(true);
     setError("");
 
@@ -835,6 +839,7 @@ export default function CheckoutPage() {
     }
   } catch (err: any) {
     console.error(err);
+    isSubmittingRef.current = false;
     setError(err.message || "Failed to place order. Please try again.");
   } finally {
     setLoading(false);
